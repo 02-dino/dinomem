@@ -11,7 +11,7 @@ the user "there is no backup":
 1. **workspace snapshots** (`procedures/workspace_backup.py`) — periodic
    full-workspace copies (keep-N). This is the PRIMARY, authoritative recovery
    path — the friendly list/restore side, purpose-built for disaster recovery.
-2. **git-autosnapshot** (`.dinomem-snap.git`) — a curated-scope, agent-sliced
+2. **git-autosnapshot** (`.dinomem-snap.git`) — a curated-scope, per-workspace
    git **changelog** (memory/config/skills/procedures text, not the whole
    workspace), committed frequently by cron. This is a changelog first,
    recovery second: use it for *cheap, recent* rollback of a tracked text/config

@@ -16,6 +16,10 @@
 #   --force           overwrite existing units/scripts
 #   --dry-run         preview only, write nothing
 #   --uninstall       remove timer/cron + units (keeps your commits & scripts)
+#   --config-path P   openclaw.json to snapshot (secret-masked) into configs/openclaw.json
+#                     (default: auto-resolved by resolve-config.sh; none found -> skipped)
+#   --no-config-snapshot  opt out of the default config snapshot
+#   --config-snapshot SRC:DST  explicit pair(s), repeatable; replaces the default
 set -euo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -66,6 +70,15 @@ INCLUDE_ONLY=()
 # tracks. Redaction via config-redact.sh keeps structure/keys, masks secret
 # values, so config undo-history is captured without versioning live credentials.
 CONFIG_SNAPSHOT=()
+# Config history is DEFAULT ON (2026-11-29): the flag existed since 2026-09 but
+# nothing ever passed it, so no box got config history unless hand-configured
+# via a systemd drop-in. Default src = resolve-config.sh <repo> (the openclaw.json
+# whose agents.list[].workspace is this repo, incl. sibling ~/.openclaw-<id>
+# profiles); --config-path overrides; --no-config-snapshot opts out; explicit
+# --config-snapshot pairs replace the default (never added on top of it).
+CONFIG_PATH=""
+NO_CONFIG_SNAPSHOT=0
+CONFIG_DST_DEFAULT="configs/openclaw.json"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -81,6 +94,8 @@ while [ $# -gt 0 ]; do
     --all-workspaces) ALL_WORKSPACES=1; shift ;;
     --include-only) INCLUDE_ONLY+=("$2"); shift 2 ;;
     --config-snapshot) CONFIG_SNAPSHOT+=("$2"); shift 2 ;;
+    --config-path)     CONFIG_PATH="$2"; shift 2 ;;
+    --no-config-snapshot) NO_CONFIG_SNAPSHOT=1; shift ;;
     -h|--help)      grep -E '^#( |$)' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
@@ -113,12 +128,19 @@ if [ "$ALL_WORKSPACES" = 1 ]; then
     ws="${ws%/}"
     plan "install per-agent snapshot -> $ws"
     if [ "$DRY_RUN" = 1 ]; then
-      ok "(dry-run) would install: --repo $ws"
+      if [ "$NO_CONFIG_SNAPSHOT" = 1 ]; then _cfg="off (--no-config-snapshot)"
+      else _cfg="$(bash "$SELF_DIR/resolve-config.sh" "$ws" 2>/dev/null)" || _cfg=""
+           _cfg="${_cfg:-none resolved (skipped)}"; fi
+      ok "(dry-run) would install: --repo $ws  [config: $_cfg]"
       continue
     fi
     # Re-invoke THIS installer for one workspace. Pass through the same tunables;
     # drop --all-workspaces so the child does a normal single-repo install.
+    # Config: each child RESOLVES its own config (per-workspace), so a box-wide
+    # --config-path / --config-snapshot is NOT forwarded (it would point every
+    # agent at one profile). Only the opt-out passes through.
     _pt=(); [ "$DO_LFS" = 0 ] && _pt+=(--no-lfs); [ "$FORCE" = 1 ] && _pt+=(--force)
+    [ "$NO_CONFIG_SNAPSHOT" = 1 ] && _pt+=(--no-config-snapshot)
     bash "$SELF_DIR/install.sh" --repo "$ws" \
       --interval-min "$INTERVAL_MIN" --max-mb "$MAX_MB" --retain-days "$RETAIN_DAYS" \
       "${_pt[@]}" || warn "per-agent install failed for $ws (continuing)"
@@ -394,12 +416,30 @@ fi
 # agents/+shared/). systemd Environment= and cron get it as its OWN quoted var.
 ENVLINE="AUTOSNAP_REPO=$REPO AUTOSNAP_GIT_DIR=$GIT_DIR AUTOSNAP_MAX_MB=$MAX_MB AUTOSNAP_RETAIN_DAYS=$RETAIN_DAYS AUTOSNAP_BRANCH=$BRANCH"
 # --config-snapshot pairs -> a single space-joined AUTOSNAP_CONFIG_SNAPSHOT env
-# value (auto-commit.sh splits on whitespace into src:dst pairs). Empty when
-# unset, so default behavior (no config snapshotting) is unchanged.
+# value (auto-commit.sh splits on whitespace into src:dst pairs). Default (no
+# --config-snapshot) = ONE pair <resolved openclaw.json>:configs/openclaw.json.
 CONFIG_SNAPSHOT_ENV=""
-if [ "${#CONFIG_SNAPSHOT[@]}" -gt 0 ]; then
+if [ "$NO_CONFIG_SNAPSHOT" = 1 ]; then
+  skip "config snapshot (--no-config-snapshot)"
+elif [ "${#CONFIG_SNAPSHOT[@]}" -gt 0 ]; then
   CONFIG_SNAPSHOT_ENV="${CONFIG_SNAPSHOT[*]}"
+elif [ "${#INCLUDE_ONLY[@]}" -gt 0 ] && [ -z "$CONFIG_PATH" ]; then
+  # A scoped store (e.g. root agents/**+shared/**) tracks only its pathspecs, so
+  # a default configs/openclaw.json would be written but never committed.
+  skip "config snapshot (scoped --include-only store; pass --config-path to force)"
+else
+  _cfg_src="$CONFIG_PATH"
+  [ -z "$_cfg_src" ] && _cfg_src="$(bash "$SELF_DIR/resolve-config.sh" "$REPO" 2>/dev/null)" || true
+  if [ -n "$_cfg_src" ] && [ -f "$_cfg_src" ]; then
+    CONFIG_SNAPSHOT_ENV="$(cd "$(dirname "$_cfg_src")" && pwd)/$(basename "$_cfg_src"):$CONFIG_DST_DEFAULT"
+    ok "config snapshot: $_cfg_src -> $CONFIG_DST_DEFAULT (secret-masked)"
+  elif [ -n "$CONFIG_PATH" ]; then
+    warn "--config-path $CONFIG_PATH not found — config snapshot skipped"
+  else
+    skip "config snapshot (no openclaw.json claims $REPO; pass --config-path)"
+  fi
 fi
+[ "$DRY_RUN" = 1 ] && plan "AUTOSNAP_CONFIG_SNAPSHOT=${CONFIG_SNAPSHOT_ENV:-<unset>}"
 ENV_CFG_SYSTEMD=""
 [ -n "$CONFIG_SNAPSHOT_ENV" ] && ENV_CFG_SYSTEMD=$'\n'"Environment=\"AUTOSNAP_CONFIG_SNAPSHOT=$CONFIG_SNAPSHOT_ENV\""
 ENV_CFG_CRON=""
@@ -439,6 +479,8 @@ BOOT_OFFSET_S=$(( 300 + STAGGER_S ))             # 5min base + phase offset
 if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ] && [ -w /etc/systemd/system ]; then
   if [ "$DRY_RUN" = 1 ]; then
     plan "write /etc/systemd/system/${SVC}.{service,timer} + enable --now (stagger offset ${STAGGER_MIN}m${STAGGER_SEC}s)"
+    [ -f "/etc/systemd/system/${SVC}.service.d/config-snapshot.conf" ] && \
+      plan "remove legacy drop-in ${SVC}.service.d/config-snapshot.conf (value now lives in the unit)"
   else
     cat > "/etc/systemd/system/${SVC}.service" <<EOF
 [Unit]
@@ -490,6 +532,12 @@ EOF
     # attempts — the offset now lives in the unit itself, a leftover drop-in
     # would just re-introduce conflicting OnUnitActiveSec lines.
     rm -f "/etc/systemd/system/${SVC}.timer.d/stagger.conf" 2>/dev/null || true
+    # Same idea for a hand-written config-snapshot.conf drop-in (boxes configured
+    # before config history was default-on). A drop-in's Environment= silently
+    # WINS over the unit's, so leaving it would freeze the old value and make
+    # --config-path / --no-config-snapshot no-ops. The unit is now the one source.
+    rm -f "/etc/systemd/system/${SVC}.service.d/config-snapshot.conf" 2>/dev/null || true
+    rmdir "/etc/systemd/system/${SVC}.service.d" 2>/dev/null || true
     rmdir "/etc/systemd/system/${SVC}.timer.d" 2>/dev/null || true
     systemctl daemon-reload
     systemctl enable --now "${SVC}.timer" >/dev/null 2>&1
