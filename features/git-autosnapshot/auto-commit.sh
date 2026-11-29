@@ -395,6 +395,15 @@ if [ -n "$(g status --porcelain 2>/dev/null | head -c1)" ]; then
         | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
       [ -z "$TOPDIR" ] && TOPDIR='(root)'
       SUBJ="auto-snapshot ${STAMP} · +${ADDED} ~${MODED} -${DELED} · ${TOPDIR} (${N} file(s))"
+      # Name the deleted paths when there are few (<=3): a deletion is the event
+      # someone later asks "when did X go?" about, and `-1` alone made it
+      # invisible in `git log --oneline`. Mass deletions (retention, rebuilds)
+      # stay a count. Each path capped at 80 chars so the subject stays bounded.
+      if [ "$DELED" -ge 1 ] && [ "$DELED" -le 3 ]; then
+        _DPATHS=$(g diff --cached --name-status 2>/dev/null \
+          | awk -F'\t' '$1 ~ /^D/ { p=$2; if (length(p) > 80) p="…" substr(p, length(p)-78); printf "%s%s", s, p; s=", " }')
+        [ -n "$_DPATHS" ] && SUBJ="${SUBJ} · -${DELED} ${_DPATHS}"
+      fi
     fi
 
     # Commit: subject always; a second -m adds the body ONLY when Tier-1 gave us

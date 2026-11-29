@@ -1,6 +1,6 @@
 ---
 name: backup-restore
-description: List and restore dinomem workspace backups (memory, notes, config snapshots). Read this when the user asks to undo a file/memory change, restore a previous version, or asks what backups exist.
+description: List and restore dinomem workspace backups (memory, notes, config snapshots), and recall OLD or DELETED versions of files for reference. Read this when the user asks to undo a file/memory change, restore a previous version, or asks what backups exist — AND when you need to see how something worked BEFORE (old implementation, removed feature/file, when X was deleted, what a file looked like on date D) even without restoring it.
 ---
 
 # Backup & restore (dinomem)
@@ -22,6 +22,30 @@ the user "there is no backup":
 
 - "Restore ..." / "undo that change" / "revert the file/memory".
 - "What backups do I have?" / "list backups".
+- "How did X work before?" / "what did the old version look like?" / "when was X
+  deleted?" — REFERENCE recall, no restore (see next section).
+
+## Recall an old version for REFERENCE (no restore)
+
+When you only need to READ an old/deleted version (compare, port logic back, answer
+"when was it removed"), do not restore anything. Use the read-only CLI; it asks
+`.dinomem-snap.git` FIRST, falls back to the workspace's own git, and says which
+store answered:
+```bash
+python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/git_history.py find <name> --deleted   # deleted-at sha + date
+python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/git_history.py show <path> --before-delete
+python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/git_history.py show <path> --at YYYY-MM-DD[THH:MM]
+python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/git_history.py grep <text> [--path P]  # pickaxe
+python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/git_history.py diff <path> --at YYYY-MM-DD   # old -> current (regressions)
+python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/git_history.py since today [--path P]        # what changed since D/sha
+python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/git_history.py stores                       # which stores exist + window
+```
+Store precedence: `.dinomem-snap.git` (15-min) > repo `.git` (manual, can be days
+stale) > `workspace_backup.py`. Full intent → command map: `retrieval-routing` skill,
+§ History.
+> Blunder to avoid (measured 2026-11-29): running `git log`/`git show` in the PARENT
+> repo, seeing only old manual commits, and reporting "no automatic history". The
+> snapshot store had a 15-min tick of the file and its deletion commit.
 
 ## Recovery source order (try in THIS order — do not stop early)
 
