@@ -24,6 +24,34 @@ the user "there is no backup":
 - "What backups do I have?" / "list backups".
 - "How did X work before?" / "what did the old version look like?" / "when was X
   deleted?" — REFERENCE recall, no restore (see next section).
+- **YOU noticed it, nobody asked**: a stash/reset/checkout/clean/bad sync, or many
+  tracked files changing at once with no matching intent — read § Mass incident.
+
+## Mass incident (self-detected, many files at once)
+Why this section exists: 2026-12-01 a `git stash` in the parent repo swept 2850
+uncommitted files. Recovery from the stash alone "looked right" but had no
+independent check, and 943 files the stash resurrected (deleted BEFORE the
+incident) would have been restored as zombies. The snapshot store was the only
+source that could prove either; it was used only after the owner asked.
+
+1. **Freeze first.** Do not pop/drop the stash, re-run the sync, or start fixing.
+   Copy the current state of every affected path to a dated backup dir.
+2. **Pin the incident time** (reflog `.git/logs/refs/stash`, `.git/logs/HEAD`).
+3. **Find the last snapshot BEFORE it in EVERY store that covers the paths** —
+   one per workspace plus the parent store:
+   `git --git-dir=<ws>/.dinomem-snap.git log -1 --before="<incident>" --format='%H %ci'`.
+   Weekly `workspace_backup.py` is usually days old here; the 15-min store is the
+   reference, regardless of its "changelog" label.
+4. **Classify each path against that snapshot**, not against the stash/HEAD:
+   modified → restore + byte-compare to snapshot blob; recorded as deleted →
+   check it EXISTED in the pre-incident snapshot (absent = zombie: move it to
+   quarantine, do not restore); changed after the incident → leave it.
+5. **Report coverage honestly**: N byte-identical to snapshot, M restored with
+   NO independent check (outside every store's scope) — name them.
+6. Never say "recovered" / "100%" without step 4 numbers. Moving or deleting
+   files still needs the owner's go-ahead.
+7. Scope gap found in step 5 → widen the store (`AUTOSNAP_INCLUDE_ONLY`) so the
+   next incident is covered.
 
 ## Recall an old version for REFERENCE (no restore)
 
