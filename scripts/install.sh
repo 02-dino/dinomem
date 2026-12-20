@@ -81,6 +81,8 @@ if [ -f "$SKILL_DIR/lib/block_guard.sh" ]; then
   # shellcheck source=/dev/null
   . "$SKILL_DIR/lib/block_guard.sh"
 fi
+# shellcheck source=../lib/retire_tools_md.sh
+. "$SKILL_DIR/lib/retire_tools_md.sh"
 WS="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}"
 AGENT_ID=""
 INSTANCE_ID=""   # --instance <agent-id>: scripted single-instance target (skips prompt)
@@ -975,7 +977,7 @@ if [ -f "$WS/AGENTS.md" ] && grep -qF "memory_recall" "$WS/AGENTS.md" 2>/dev/nul
   warn "AGENTS.md has an UNMARKED legacy memory_recall section — it will be absorbed into the managed block (no duplicate left)."
 fi
 # Root files size check (per-file + total)
-ROOT_FILES="AGENTS.md SOUL.md IDENTITY.md TOOLS.md USER.md"
+ROOT_FILES="AGENTS.md SOUL.md IDENTITY.md TOOLS.md USER.md"  # TOOLS.md: retired upstream, still measured while it exists
 TOTAL_CHARS=0
 for rf in $ROOT_FILES; do
   if [ -f "$WS/$rf" ]; then
@@ -2107,7 +2109,7 @@ def _cron_add_argv(job):
         if pay.get('thinking'):
             a += ['--thinking', pay['thinking']]
         # context-weight axis: a self-contained mechanical agentTurn skips the
-        # bootstrap root files (AGENTS/SOUL/IDENTITY/USER/TOOLS) it never reads,
+        # bootstrap root files (AGENTS/SOUL/IDENTITY/USER) it never reads,
         # re-paid on every fire otherwise. Only meaningful for message jobs.
         if pay.get('lightContext'):
             a += ['--light-context']
@@ -2768,7 +2770,7 @@ def _cron_add_argv(job):
         if pay.get('thinking'):
             a += ['--thinking', pay['thinking']]
         # context-weight axis: a self-contained mechanical agentTurn skips the
-        # bootstrap root files (AGENTS/SOUL/IDENTITY/USER/TOOLS) it never reads,
+        # bootstrap root files (AGENTS/SOUL/IDENTITY/USER) it never reads,
         # re-paid on every fire otherwise. Only meaningful for message jobs.
         if pay.get('lightContext'):
             a += ['--light-context']
@@ -2952,9 +2954,9 @@ else
   ok "cheap model resolves to: $cheap_now (auto-linked to compaction.model)"
 fi
 
-# ── REPAIR-CRON GUARD (region A: openclaw.json / AGENTS.md / TOOLS.md / allowlist) ──
+# ── REPAIR-CRON GUARD (region A: openclaw.json / AGENTS.md / allowlist) ──
 # --repair-cron means "re-register ONLY the crons". These phases rewrite config
-# and the managed AGENTS.md/TOOLS.md blocks — nothing to do with crons. Running
+# and the managed AGENTS.md block (+ retiring the old TOOLS.md block) — nothing to do with crons. Running
 # them from an auto-repair re-entry turns a cron-only fix into a full content
 # rewrite. Cron registration, the dry-run exit and the cron self-check/gate all
 # live OUTSIDE this guard and still run.
@@ -3097,8 +3099,8 @@ if not isinstance(subagents.get("runTimeoutSeconds"), int) or subagents.get("run
 
 # bootstrapMaxChars / bootstrapTotalMaxChars -> raise caps to fit what dinomem
 # injects, so the policy blocks are never silently truncated. Measured, not a
-# fixed delta: read each root bootstrap file's ACTUAL size (the AGENTS.md/TOOLS.md
-# blocks have already been appended by this point in the script), and raise the
+# fixed delta: read each root bootstrap file's ACTUAL size (the AGENTS.md block
+# has already been appended; a legacy TOOLS.md, if any, still counts by this point in the script), and raise the
 # caps to max(existing_or_default, measured + buffer). ONLY ever increases — a
 # user who manually set a higher cap is never clobbered, and the cap self-corrects
 # on every reinstall instead of going stale. Cost note: bigger bootstrap = more
@@ -3759,82 +3761,14 @@ $END"
 wire_managed_block "$AGENTS" "$BEGIN" "$END" "$BLOCK" "AGENTS.md" \
   '^## (dinomem|memory_recall|rag_long_docs)([ \t]|$)'
 
-# ── 6b) Wire TOOLS.md ────────────────────────────────────────────────────────
-hr "TOOLS.md"
-TOOLS="$WS/TOOLS.md"
-TOOLS_MARKER="# dinomem: workspace_backup"
-TOOLS_END_MARKER="# END dinomem: workspace_backup"
-TOOLS_BODY=$(cat <<'DINOMEM_TOOLS_BODY'
-  workspace_backup:
-    path: procedures/workspace_backup.py
-    type: exec
-    capabilities:
-      - full_workspace_snapshot
-      - list_backups
-      - restore_all
-      - restore_single_file
-    inputs:
-      cmd:
-        type: enum
-        values: ['(none)', '--list', '--restore', '--restore --file PATH', '--restore --yes']
-      target:
-        type: string
-        required: false
-        note: 'Snapshot name or index from --list. Default: latest.'
-      file:
-        type: string
-        required: false
-        note: 'Relative path to restore single file e.g. memory/2026-06-01.md'
-    output:
-      type: text
-    constraints:
-      mode: read_write
-
-  config_tool:
-    path: tools/config_tool.py
-    type: exec
-    capabilities:
-      - safe_write_agent_root_config
-      - append_section
-      - overwrite_file
-      - patch_section_by_key
-      - remove_section_by_key
-    subcommands:
-      append:
-        usage: "config_tool.py append <file> <content>"
-        inputs:
-          file:    { type: string, required: true, note: "Target root config filename." }
-          content: { type: string, required: true, note: "Text appended to the file." }
-      write:
-        usage: "config_tool.py write <file> <content>"
-        inputs:
-          file:    { type: string, required: true, note: "Target root config filename." }
-          content: { type: string, required: true, note: "Full replacement content." }
-      patch:
-        usage: "config_tool.py patch <file> <section_key> <content>"
-        inputs:
-          file:        { type: string, required: true, note: "Target root config filename." }
-          section_key: { type: string, required: true, note: "Section heading/key to replace." }
-          content:     { type: string, required: true, note: "New section body." }
-      remove:
-        usage: "config_tool.py remove <file> <section_key>"
-        inputs:
-          file:        { type: string, required: true, note: "Target root config filename." }
-          section_key: { type: string, required: true, note: "Section heading/key to remove." }
-    output:
-      type: json
-      note: "Each command prints a JSON result of the write operation."
-    constraints:
-      mode: read_write
-      confirm_before_write: [SOUL.md, IDENTITY.md, AGENTS.md]
-      skip_confirm: [TOOLS.md, USER.md]
-DINOMEM_TOOLS_BODY
-)
-TOOLS_BLOCK="$TOOLS_MARKER
-$TOOLS_BODY
-$TOOLS_END_MARKER"
-
-wire_managed_block "$TOOLS" "$TOOLS_MARKER" "$TOOLS_END_MARKER" "$TOOLS_BLOCK" "TOOLS.md"
+# ── 6b) Retire TOOLS.md block ────────────────────────────────────────────────
+# OpenClaw retired TOOLS.md: skills define HOW a tool works, AGENTS.md says WHEN.
+# The workspace_backup / config_tool specs that used to be injected here now live
+# in skills/backup-restore and skills/self-config (installed in 2d), and their
+# triggers are already in the managed AGENTS.md block above. Upgrades take the
+# old block back out; operator content elsewhere in TOOLS.md is left alone.
+hr "TOOLS.md (retired)"
+retire_tools_md_block "$WS" "# dinomem: workspace_backup" "# END dinomem: workspace_backup" "dinomem"
 
 # ── 7) Verify tools allowlist ─────────────────────────────────────────────────
 hr "Tools allowlist"

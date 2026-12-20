@@ -38,11 +38,11 @@ AXIS 4 — runtime_cost_tier (decide FIRST; pick cheapest meeting goal):
 
 AXIS 5 — context_weight (agentTurn/--message jobs ONLY; orthogonal to tier & model):
   needs_persona_or_root_rules  -> FULL context (omit --light-context)  the job's quality depends on
-                                  SOUL/IDENTITY tone, TOOLS spec, or an AGENTS.md behavioral rule
+                                  SOUL/IDENTITY tone or an AGENTS.md behavioral rule
                                   it does NOT restate in its own prompt.
   self_contained_mechanical    -> --light-context                     the prompt carries everything it
                                   needs (script-run + fill-fields + format/report); the bootstrap root
-                                  files (AGENTS/SOUL/IDENTITY/USER/TOOLS) add nothing but tokens.
+                                  files (AGENTS/SOUL/IDENTITY/USER) add nothing but tokens.
   WHY: bootstrap files are injected into the run's context on EVERY fire. A mechanical cron re-pays that
   cost each time for context it never reads. --light-context skips workspace bootstrap injection for that
   one job — the SAME 'put behavior where its trigger lives / root files are the expensive default' logic as
@@ -281,7 +281,7 @@ def cmd_add(args):
     else:  # message -> agentTurn
         argv += ["--session", "isolated", "--message", message]
         # AXIS 5 context_weight: a self-contained mechanical agentTurn skips the
-        # bootstrap root files (AGENTS/SOUL/IDENTITY/USER/TOOLS) it never reads,
+        # bootstrap root files (AGENTS/SOUL/IDENTITY/USER) it never reads,
         # re-paid on every fire otherwise. Only meaningful for message jobs;
         # command/system-event jobs inject no root context, so it's a no-op there.
         if light_context:

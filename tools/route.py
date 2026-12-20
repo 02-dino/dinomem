@@ -21,7 +21,7 @@ selected leaf tool. Keeping it write-free avoids duplicating any leaf-tool logic
   skill  : loaded ON-DEMAND when relevant  -> ~1 line always-on (thin AGENTS.md trigger) + body only when read
   root   : injected EVERY turn             -> full always-on context cost -> the FALLBACK
            (only when the behavior has NO trigger). Among root files there is NO ranking:
-           they are equal-weight homes for different content types (see discriminators 5-8).
+           they are equal-weight homes for different content types (schema ids 5, 6, 8).
            SOP/rule/when_to_use -> AGENTS.md is the CORRECT home, not a last resort.
 
 ## DISCRIMINATORS (ask in order; first hit wins; semantic, not keyword; multilingual)
@@ -53,18 +53,20 @@ selected leaf tool. Keeping it write-free avoids duplicating any leaf-tool logic
                            (that IS the durable source USER.md is derived from).
                        See AUTO-MANAGED ROOT FILES below. ......... memory/AGENTS.md (NOT USER.md)
   6. TOOL SPEC      -> an ON-DEMAND tool the AGENT ITSELF invokes at will
-                       (path, inputs, capability)? .................. root(TOOLS.md)
-                       PRINCIPLE: TOOLS.md documents ONLY on-demand tools the
-                       LLM calls directly, and ONLY their SPEC + how-to-use.
+                       (path, inputs, flags, output, caveats)? ............ skill
+                       TOOLS.md is RETIRED (OpenClaw: "skills define how tools
+                       work"; `doctor --fix` archives it). Split the intent:
+                       HOW (spec/schema/flags/how-to-read) -> the skill BODY;
+                       WHEN (the trigger) -> one line in AGENTS.md / the skill
+                       description (schema id 7; same skill_split as any skill).
                        EXCLUDE anything invoked purely by another script, a
                        cron, a hook, or an internal tool (operator/plumbing) —
-                       those are NOT agent-facing and do not belong in TOOLS.md.
-                       No operator runbooks, no cron/poller internals, no impl
-                       detail — spec + invocation only.
+                       not agent-facing, so it gets no skill. No operator
+                       runbooks, no cron/poller internals — spec + invocation only.
   7. SOP / RULE     -> an SOP, behavioral rule/constraint, workflow, or
                        when_to_use with NO time/event trigger .......... root(AGENTS.md)
 
-  NOTE: 5-8 are NOT a priority ladder — they are equal-weight content homes. Pick the file
+  NOTE: the root homes are NOT a priority ladder — they are equal-weight content homes. Pick the file
   that matches the content type. AGENTS.md is the RIGHT home for SOPs/rules/when_to_use.
 
 ## ⛔ AUTO-MANAGED ROOT FILES — NEVER route a write here (they are OVERWRITTEN)
@@ -94,7 +96,7 @@ selected leaf tool. Keeping it write-free avoids duplicating any leaf-tool logic
   something you did but did not WRITE to a loaded surface — is GONE next session.
   A fresh session does NOT inherit this session's context. So durability comes ONLY
   from placing the behavior on a surface the next session actually loads:
-    - root file (IDENTITY/SOUL/AGENTS/TOOLS.md) — injected EVERY turn, always present.
+    - root file (IDENTITY/SOUL/AGENTS.md) — injected EVERY turn, always present.
     - hook — fires on its gateway event, every session, no context needed.
     - skill — thin always-on trigger + on-demand body, loaded when its task recurs.
     - cron — fires on its schedule regardless of any session.
@@ -120,7 +122,7 @@ selected leaf tool. Keeping it write-free avoids duplicating any leaf-tool logic
   rewritten WHOLESALE by extract_memory.py (no safe zone), whereas only USER.md's
   marker-bounded router block is recompiled by compile_user.py — USER.md content OUTSIDE
   the markers is hand-written and durable. Durable = an inherited surface that is NOT
-  auto-regenerated: root files you hand-maintain (AGENTS/SOUL/IDENTITY/TOOLS.md), a
+  auto-regenerated: root files you hand-maintain (AGENTS/SOUL/IDENTITY.md), a
   hook, a skill, a cron, or a memory/ _note_/_pin_ SOURCE the crons read FROM.
 
 ## CRON SUB-ROUTE (once surface=cron): linux crontab vs openclaw cron
@@ -139,11 +141,11 @@ selected leaf tool. Keeping it write-free avoids duplicating any leaf-tool logic
 
 ## CRON CONTEXT-WEIGHT (once surface=cron AND payload=agentTurn/message): light vs full
   The SAME logic that makes root files the expensive default for surface routing applies
-  PER-FIRE to a cron's context: the bootstrap root files (AGENTS/SOUL/IDENTITY/USER/TOOLS)
+  PER-FIRE to a cron's context: the bootstrap root files (AGENTS/SOUL/IDENTITY/USER)
   are injected into the run on EVERY fire. A mechanical cron re-pays that token cost each
   time for context it never reads. So classify the job's context need, not just its tier:
     - needs_persona_or_root_rules -> FULL context (default; omit --light-context).
-      The job's quality depends on SOUL/IDENTITY tone, a TOOLS spec, or an AGENTS.md
+      The job's quality depends on SOUL/IDENTITY tone, or an AGENTS.md
       behavioral rule it does NOT restate in its own prompt. Public-facing / voice /
       judgment jobs usually live here.
     - self_contained_mechanical   -> --light-context (skip bootstrap injection).
@@ -187,7 +189,7 @@ selected leaf tool. Keeping it write-free avoids duplicating any leaf-tool logic
   COROLLARY (the asymmetry that bites): retrieval-gated also means a RULE parked
   in a _pin_ is never loaded, so the behavior silently never happens. Facts are
   safe to leave unannounced; rules are not. That is why discriminator 3 sends
-  only records here, and 5-8 keep the governing content.
+  only records here, and 4-8 (skill + root) keep the governing content.
 
 ## OUTPUT CONTRACT (what the LLM does with this)
   Pick exactly ONE surface. If two discriminators fire (e.g. a scheduled task that also
@@ -218,7 +220,9 @@ SURFACES = {
 # Machine-readable decision tree. Ordered list = evaluation order; first match wins.
 SCHEMA = {
     "cost_order": ["cron", "hook", "memory", "skill", "root"],
-    "root_intra_order": ["IDENTITY.md", "SOUL.md", "TOOLS.md", "AGENTS.md"],
+    "root_intra_order": ["IDENTITY.md", "SOUL.md", "AGENTS.md"],
+    # TOOLS.md retired upstream: a tool spec is a SKILL (discriminator 7), never a root write.
+    "retired_root_files": {"TOOLS.md": "OpenClaw retired TOOLS.md (skills define how tools work; doctor --fix archives it). Tool spec -> skill body; WHEN -> one AGENTS.md line."},
     "memory_intra_order": {
         "_pin_": "PERMANENT fact / decision / preference. Pin the DECISION and the why, never mutable STATE.",
         "_note_": "TRANSIENT todo / reminder / time-bound item / project, with a done_when.",
@@ -250,8 +254,9 @@ SCHEMA = {
         {"id": 6, "test": "behavioral_rule_or_pref_agent_must_obey", "surface": "root", "file": ["AGENTS.md"], "leaf": "tools/config_tool.py",
          "narrowed": "Was 'durable_user_fact_or_pref', which wrongly swallowed BIOGRAPHICAL facts and answered 'root' for them. Narrowed 2026-10-07: only the OBEY half lands here; the FACT half is discriminator 3 (memory).",
          "redirect": "USER.md's MANAGED ROUTER BLOCK is FORBIDDEN as a write target: it is compiled by compile_user.py (owner block + user map from peer reps + owner _pin_s) and OVERWRITTEN each cycle — you NEVER hand-edit inside the markers (content outside them IS hand-editable). Split the intent by TYPE, do not funnel both to one file: (a) a BEHAVIORAL rule/preference the agent must OBEY ('always call me X', 'never hard-sell') -> AGENTS.md (a loaded, hand-maintained rule surface). (b) a BIOGRAPHICAL fact (name, timezone, context) -> discriminator 3: write the SOURCE compile_user reads (a memory/ _pin_, or a memory/peers/ rep); USER.md's router block then gets it COMPILED IN automatically on the next cycle. Either way you change USER.md's *content* by editing its SOURCE, never the managed block itself. AGENTS.md does NOT replace USER.md — it is only the home for case (a)."},
-        {"id": 7, "test": "on_demand_tool_agent_invokes_directly", "surface": "root", "file": ["TOOLS.md"], "leaf": "tools/config_tool.py",
-         "principle": "TOOLS.md = ON-DEMAND agent-facing tools ONLY; spec + how-to-use ONLY. EXCLUDE script/cron/hook/internal-tool-only invocations (operator plumbing) and any non-spec impl detail."},
+        {"id": 7, "test": "on_demand_tool_agent_invokes_directly", "surface": "skill", "leaf": "tools/skill_tool.py",
+         "principle": "Tool SPEC (path, flags, inputs, output, how-to-read caveats) = the skill BODY; the WHEN = one AGENTS.md trigger line or the skill description. ON-DEMAND agent-facing tools ONLY; EXCLUDE script/cron/hook/internal-tool-only invocations (operator plumbing).",
+         "retired": "Was surface=root file=TOOLS.md. OpenClaw retired TOOLS.md; never write a tool spec into a root file again (config_tool.py refuses TOOLS.md)."},
         {"id": 8, "test": "sop_or_rule_or_when_to_use_no_trigger", "surface": "root", "file": ["AGENTS.md"], "leaf": "tools/config_tool.py"},
     ],
     # The fork that had no arbiter before this discriminator existed. Stated as a
@@ -259,7 +264,7 @@ SCHEMA = {
     "memory_vs_root_fork": {
         "ask": "Does this RECORD something (fact/history/outcome/todo), or GOVERN every future turn (rule/SOP/tool spec/persona)?",
         "records": "memory (discriminator 3) — retrieval-gated, zero always-on cost",
-        "governs": "root (discriminators 5-8) — full always-on cost, so it must earn it",
+        "governs": "root (schema ids 5, 6, 8) — full always-on cost, so it must earn it; a tool spec (id 7) governs too but lives in a skill",
         "both": "SPLIT it: the rule to root, the fact to memory. Do not funnel both into one file — that is how an always-on file accumulates history it never needs to read.",
         "wrong_direction_cost": "fact -> root pays always-on tokens forever for something only needed on demand; rule -> memory means it is never loaded, so the behaviour silently does not happen.",
     },
@@ -272,9 +277,9 @@ SCHEMA = {
     "cron_context_weight": {
         "applies_to": "openclaw cron, agentTurn/message payload only (no-op for command/system-event)",
         "axis": "orthogonal to model-tier: context-need is decided independently of which model runs the job",
-        "full": "needs_persona_or_root_rules -> omit --light-context (DEFAULT): job quality depends on SOUL/IDENTITY tone, a TOOLS spec, or an AGENTS.md rule it does not restate in its own prompt",
+        "full": "needs_persona_or_root_rules -> omit --light-context (DEFAULT): job quality depends on SOUL/IDENTITY tone or an AGENTS.md rule it does not restate in its own prompt",
         "light": "self_contained_mechanical -> --light-context: prompt carries everything (script-run + fill-fields + format/report); bootstrap root files add only tokens on every fire",
-        "why": "bootstrap root files (AGENTS/SOUL/IDENTITY/USER/TOOLS) inject on EVERY fire; a mechanical cron re-pays that for context it never reads",
+        "why": "bootstrap root files (AGENTS/SOUL/IDENTITY/USER) inject on EVERY fire; a mechanical cron re-pays that for context it never reads",
         "default": "light for a purely mechanical agentTurn; full when persona/root-rule dependence is real; when unsure prefer full (correctness over a few tokens)",
         "flag": "cron_tool.py --light-context (AXIS 5)",
     },
@@ -356,7 +361,7 @@ SCHEMA = {
             "cron": "`openclaw cron list --all` shows the new job id / name.",
             "hook": "the hook dir exists under $WS/hooks/<name>/ and `openclaw hooks list` shows it enabled.",
             "skill": "SKILL.md exists under $WS/skills/<name>/ AND its one-line trigger is present in AGENTS.md.",
-            "root": "grep the intended content in the target root file (AGENTS/SOUL/IDENTITY/TOOLS.md); confirm it is NOT in a forbidden target.",
+            "root": "grep the intended content in the target root file (AGENTS/SOUL/IDENTITY.md); confirm it is NOT in a forbidden or retired target.",
         },
         "cli": "route.py verify <surface> <needle> [--file F] -> exit 0 if present, 1 if missing.",
     },
@@ -489,8 +494,10 @@ def _verify(surface, needle, target_file=None):
         base = os.path.basename(target_file or "")
         if base in SCHEMA["forbidden_write_targets"]:
             return False, f"{base} is a FORBIDDEN write target — content must live in its source, not here"
+        if base in SCHEMA["retired_root_files"]:
+            return False, f"{base} is RETIRED — {SCHEMA['retired_root_files'][base]}"
         if not target_file:
-            return False, "root verify needs --file <AGENTS|SOUL|IDENTITY|TOOLS.md>"
+            return False, "root verify needs --file <AGENTS|SOUL|IDENTITY.md>"
         path = target_file if os.path.isabs(target_file) else os.path.join(ws, target_file)
         try:
             with open(path, encoding="utf-8") as fh:
@@ -972,7 +979,7 @@ def main():
     v = sub.add_parser("verify", help="confirm a routed write actually landed on its surface (exit 0=present, 1=missing)")
     v.add_argument("surface", help="cron|hook|memory|skill|root")
     v.add_argument("needle", help="job name/id, hook/skill dir name, or content substring")
-    v.add_argument("--file", dest="file", default=None, help="root target file (AGENTS.md/SOUL.md/IDENTITY.md/TOOLS.md)")
+    v.add_argument("--file", dest="file", default=None, help="root target file (AGENTS.md/SOUL.md/IDENTITY.md)")
     ln = sub.add_parser("lint", help="advisory lessons-not-logs check on a drafted rule (exit 0=clean, 1=advisory)")
     ln.add_argument("file", help="path to the draft, or - for stdin")
     ln.add_argument("--json", dest="as_json", action="store_true")

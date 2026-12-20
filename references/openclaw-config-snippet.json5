@@ -79,7 +79,7 @@
         //   model: "your-provider/your-cheap-high-context-model",
       },
 
-      // Root files (AGENTS.md, SOUL.md, TOOLS.md, etc) injected every turn.
+      // Root files (AGENTS.md, SOUL.md, IDENTITY.md, USER.md) injected every turn.
       // Without this, OpenClaw may skip injection on continuation turns.
       // NOTE: the valid key is `contextInjection` (already defaults to "always").
       // Do NOT use `workspaceBootstrap` — it is not a valid OpenClaw config key and

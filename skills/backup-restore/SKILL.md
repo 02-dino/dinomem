@@ -125,6 +125,25 @@ python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/workspace_backup.py --restore [
 ```
 e.g. `--file memory/2026-06-01.md`
 
+**Restore cron jobs** from a cron backup JSON (optionally one agent only):
+```bash
+python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/workspace_backup.py --restore-crons [snapshot] [--agent <agent_id>]
+```
+
+### `workspace_backup.py` spec
+
+| Flag | Meaning |
+| ---- | ------- |
+| *(none)* | take a full workspace snapshot now |
+| `--list` | list snapshots (index + name) |
+| `--restore [SNAPSHOT]` | restore a snapshot; SNAPSHOT = index or name from `--list`, default latest |
+| `--file PATH` | with `--restore`: restore ONE file (path relative to the workspace) |
+| `--restore-crons [SNAPSHOT]` | restore cron jobs from a cron backup JSON |
+| `--agent AGENT_ID` | with `--restore-crons`: only that agent's jobs |
+| `--yes` / `-y` | skip the confirmation prompt |
+
+Mode: read_write (a restore overwrites files). Output: plain text.
+
 ## Notes
 
 - Backups auto-run via cron; this tool is the read/restore side.

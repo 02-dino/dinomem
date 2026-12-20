@@ -53,7 +53,7 @@ you cannot tell from a percentage which lines were worth keeping.
 # current ceiling (per-agent home, not the default one)
 python3 -c "import json;d=json.load(open('<config-home>/openclaw.json'))['agents']['defaults'];print(d.get('bootstrapMaxChars'), d.get('bootstrapTotalMaxChars'))"
 # actual demand
-wc -c IDENTITY.md SOUL.md TOOLS.md AGENTS.md
+wc -c IDENTITY.md SOUL.md AGENTS.md USER.md   # + TOOLS.md if a legacy copy still exists
 ```
 
 If demand is under the model's real context budget, raising the ceiling costs

@@ -15,3 +15,4 @@ memory/peers/imessage_*.md
 kb/code_graph/
 *.bak-*
 scripts/.stall_watch.ledger.json
+kb/route_log/

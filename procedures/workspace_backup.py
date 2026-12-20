@@ -19,7 +19,8 @@ Usage:
   python3 procedures/workspace_backup.py --restore-crons --agent analyst          # restore analyst crons only
 
 What's inside the tar.gz:
-  - memory/, MEMORY.md, AGENTS.md, SOUL.md, IDENTITY.md, TOOLS.md, USER.md, HEARTBEAT.md
+  - memory/, MEMORY.md, AGENTS.md, SOUL.md, IDENTITY.md, USER.md, HEARTBEAT.md
+    (+ TOOLS.md when a legacy copy exists: retired upstream, kept so an old workspace still restores whole)
   - topics/, docs/
   - openclaw.json
   - exports/crontab.txt        (linux crontab snapshot)

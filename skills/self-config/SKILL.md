@@ -11,7 +11,7 @@ using `tools/config_tool.py`.
 
 ## Route first
 
-Run `tools/route.py classify` and confirm the arbiter selected **root** (discriminators 5-8).
+Run `tools/route.py classify` and confirm the arbiter selected **root** (schema ids 5, 6, 8). Id 7 (tool spec) routes to **skill** now — TOOLS.md is retired.
 A schedule -> cron-config; a gateway event -> hook-config; on-demand procedure -> skill-config.
 Root files load EVERY turn — AGENTS.md is the LAST resort. Only unconditional, always-on config lands here.
 
@@ -48,7 +48,9 @@ preferences — e.g. "stop doing X", "always Y", "call me Z", "add a tool for…
 
 1. **Read the routing map:** open `tools/config_tool.py` and read its docstring
    — it maps intents to the target file (SOUL.md / IDENTITY.md / AGENTS.md /
-   TOOLS.md / USER.md).
+   USER.md). A tool spec / how-to-call is NOT a root write any more: OpenClaw
+   retired TOOLS.md, so the spec goes into a skill (`skill-config`) and only the
+   one-line WHEN goes into AGENTS.md.
 2. **Generate the content** for that file.
 3. **Call `config_tool.py`** to apply it.
 4. **Verify it landed (don't assume):** run
@@ -63,9 +65,25 @@ preferences — e.g. "stop doing X", "always Y", "call me Z", "add a tool for…
 | Files | Policy |
 | ----- | ------ |
 | `SOUL.md`, `IDENTITY.md`, `AGENTS.md` | **Confirm with the user before writing** — these change core behavior/persona. |
-| `TOOLS.md`, `USER.md` | Write directly, no confirmation needed. |
+| `USER.md` (outside the managed markers) | Write directly, no confirmation needed. |
+| `TOOLS.md` | **Not a target** — retired by OpenClaw; `config_tool.py` refuses it. Tool spec -> skill. |
 
 If the intent is ambiguous about which file/behavior to change — OR more than
 one target file/behavior is a plausible reading — **surface the fork, don't pick
 silently**: name the interpretations, ask one clarifying question, then route.
 A wrong-target root write is always-on and costly to unwind.
+
+## `config_tool.py` spec
+
+All commands print a JSON result (`ok`, plus `error` on refusal). Back-up,
+dedup/conflict review and the bootstrap-size check run inside the tool.
+
+| Command | Does |
+| ------- | ---- |
+| `python3 DINOMEM_WORKSPACE_PLACEHOLDER/tools/config_tool.py append <file> "<content>"` | append a section |
+| `python3 DINOMEM_WORKSPACE_PLACEHOLDER/tools/config_tool.py patch <file> <section_key> "<content>"` | replace the section headed by `section_key` |
+| `python3 DINOMEM_WORKSPACE_PLACEHOLDER/tools/config_tool.py remove <file> <section_key>` | delete that section (confirm with the user first) |
+| `python3 DINOMEM_WORKSPACE_PLACEHOLDER/tools/config_tool.py write <file> "<full content>"` | replace the whole file (rare; prefer patch) |
+
+`<file>` ∈ `SOUL.md IDENTITY.md AGENTS.md USER.md`. `MEMORY.md` and USER.md's
+managed block are refused (compiled outputs). Mode: read_write.

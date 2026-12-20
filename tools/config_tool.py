@@ -9,7 +9,6 @@ Usage (CLI):
   python3 tools/config_tool.py append SOUL.md "tone: concise"
   python3 tools/config_tool.py patch AGENTS.md "my_rule" "rule_content_here"
   python3 tools/config_tool.py remove AGENTS.md "my_rule"
-  python3 tools/config_tool.py append TOOLS.md "<yaml block>"
   python3 tools/config_tool.py write IDENTITY.md "<full content>"
 
 Usage (import):
@@ -26,7 +25,7 @@ the content type. AGENTS.md is the CORRECT home for SOPs/rules/when_to_use, not 
 SOUL.md:     tone, verbosity, style, personality
 IDENTITY.md: name, role, persona, avatar
 AGENTS.md:   SOP, rule/constraint, workflow, when_to_use (with NO event/schedule) + thin skill triggers
-TOOLS.md:    new_tool, script_spec, capability
+TOOLS.md:    RETIRED by OpenClaw -> tool spec/how-to = a SKILL (skill_tool.py), the WHEN = one AGENTS.md line
 USER.md:     user_pref, user_context, user_info
 docs/<slug>: long_doc, contract, book, legal → docs_ingest.py
 removal:     user says remove/stop/delete → call remove(section_key); confirm first
@@ -85,7 +84,13 @@ WORKSPACE = Path(os.environ.get("DINOMEM_WORKSPACE", _WS_DEFAULT))
 # which neither exists on this layout nor ships with this repo, and the
 # `if BACKUP_SCRIPT.exists()` guard turned that into a silent no-op.
 
-ALLOWED_FILES = {"SOUL.md", "IDENTITY.md", "AGENTS.md", "TOOLS.md", "USER.md"}
+ALLOWED_FILES = {"SOUL.md", "IDENTITY.md", "AGENTS.md", "USER.md"}
+# TOOLS.md is retired upstream (OpenClaw: "skills define how tools work";
+# `doctor --fix` archives it). Not a write target any more, but a legacy copy
+# still loads every turn on older gateways, so it stays in the SIZE budget.
+RETIRED_FILES = {"TOOLS.md": "OpenClaw retired TOOLS.md. Put the tool spec/how-to-call in a skill "
+                 "(tools/skill_tool.py scaffold; skill-config skill) and the one-line WHEN in AGENTS.md."}
+MEASURED_FILES = ALLOWED_FILES | set(RETIRED_FILES)
 
 def _resolve_caps():
     """Read the LIVE bootstrap caps from openclaw.json instead of assuming the
@@ -195,7 +200,7 @@ def check_size(filename, new_content):
 
     # Total across all root files
     total = projected
-    for f in ALLOWED_FILES:
+    for f in MEASURED_FILES:
         if f == filename:
             continue
         p = WORKSPACE / f
@@ -204,14 +209,14 @@ def check_size(filename, new_content):
     if total > MAX_TOTAL_CHARS:
         warnings.append(
             f"Total root files will be {total} chars — exceeds maxBootstrapTotalChars ({MAX_TOTAL_CHARS}). "
-            f"Some files won't be fully injected (all root files load every turn). Largest first: wc -c {' '.join(ALLOWED_FILES)}. "
+            f"Some files won't be fully injected (all root files load every turn). Largest first: wc -c {' '.join(sorted(MEASURED_FILES))}. "
             + REMEDIATION_LADDER
         )
     elif total > WARN_TOTAL_CHARS:
         warnings.append(
             f"Total root files will be {total} chars — approaching maxBootstrapTotalChars ({MAX_TOTAL_CHARS}). "
             f"All root files load every turn — keep total size lean. "
-            f"Check sizes: wc -c {' '.join(ALLOWED_FILES)} — consider trimming soon."
+            f"Check sizes: wc -c {' '.join(sorted(MEASURED_FILES))} — consider trimming soon."
         )
 
     return warnings
@@ -339,6 +344,8 @@ def _guard(filename, content=None):
     op's real shape, not a flag: no content -> nothing to validate, and the
     auto-managed check runs against an empty body.
     """
+    if filename in RETIRED_FILES:
+        return {"ok": False, "error": f"Not allowed: {filename}. {RETIRED_FILES[filename]}"}
     if filename not in ALLOWED_FILES:
         return {"ok": False, "error": f"Not allowed: {filename}. Allowed: {sorted(ALLOWED_FILES)}"}
     forbidden = _forbidden_target_error(filename, "" if content is None else content)

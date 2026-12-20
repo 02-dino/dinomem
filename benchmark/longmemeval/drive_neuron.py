@@ -127,8 +127,8 @@ def _count_memory_items(ws: Path) -> dict:
 
 def _count_graph_nodes(ws: Path) -> dict:
     """Neuron L2 materialization: node count in the memory graph. Neuron writes
-    kb/memory_neuron/l2_graph/memory_graph.json (see graph_search.py TOOLS.md db
-    path). Fail-open: missing/unparseable -> 0 nodes (assertion will catch it).
+    kb/memory_neuron/l2_graph/memory_graph.json (see graph_search.py db path in the
+    neuron-tools skill). Fail-open: missing/unparseable -> 0 nodes (assertion will catch it).
     """
     candidates = [
         ws / "kb" / "memory_neuron" / "l2_graph" / "memory_graph.json",
