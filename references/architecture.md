@@ -1,9 +1,11 @@
 # dinomem — Architecture
 
+> Core pipeline is harness-agnostic (see `docs/HARNESS.md`); the transcript source and session mechanics below describe the OpenClaw lane, the original and Tier 1 full-install target. Other harnesses feed the same core formats via their adapter + a transcript source.
+
 ## Memory Pipeline
 
 ```
-[OpenClaw session transcript]
+[Session transcript — OpenClaw .jsonl shown]
         │
         │  every 15 min
         ▼

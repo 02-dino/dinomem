@@ -1,15 +1,27 @@
 {
   "name": "dinomem",
-  "displayName": "dinomem — Dino Agent Memory",
+  "displayName": "dinomem — Harness-Agnostic Agent Memory",
   "version": "1.3.0",
-  "description": "Stop re-explaining yourself to your OpenClaw agent. Self-curating long-term memory that distills every session, dedupes and reviews daily, recalls before it acts, and never loses a memory to a bad edit (git-versioned, byte-exact undo). Gets sharper as models improve \u2014 not noisier over time.",
+  "description": "Harness-agnostic self-curating memory for AI agents — OpenClaw & Muse first-class, generic adapter for any shell-capable agent. Stop re-explaining yourself: dinomem distills every session, dedupes and reviews daily, recalls before it acts, and never loses a memory to a bad edit (git-versioned, byte-exact undo). This manifest is the OpenClaw plugin entry; other harnesses install via adapters/ (see docs/HARNESS.md). Gets sharper as models improve — not noisier over time.",
   "author": "dino",
   "homepage": "https://github.com/02-dino/dinomem",
   "license": "MIT",
-  "keywords": ["memory", "session", "vector-db", "agent", "openclaw"],
+  "keywords": [
+    "memory",
+    "agent-memory",
+    "ai-agents",
+    "session",
+    "vector-db",
+    "rag",
+    "openclaw",
+    "claude-code"
+  ],
   "requires": {
     "openclaw": ">=2026.1.0",
-    "bins": ["docker", "python3"]
+    "bins": [
+      "docker",
+      "python3"
+    ]
   },
   "install": "bash scripts/install.sh",
   "uninstall": "bash scripts/uninstall.sh",

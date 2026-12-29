@@ -4,8 +4,9 @@
 
 1. **No hardcoded paths** — use placeholders (see table below), never `workspace-analyst`, `agent:analyst`, `/home/linuxbrew/...`
 2. **stdlib only** — scripts must not require pip installs unless absolutely necessary
-3. **Test install.sh** on a clean workspace before submitting
+3. **Test install.sh** on a clean workspace before submitting — and the adapter tests (`test/muse_adapter_test.sh`, `test/generic_adapter_test.sh`) if you touch dispatch or adapters
 4. **Update README** if you change any user-facing behavior
+5. **Harness-agnostic core** — core formats/procedures/tools must not assume a harness; harness wiring belongs in `adapters/<harness>/` (see `docs/HARNESS.md`). No quality regression on the OpenClaw or Muse paths
 
 ## Placeholders
 
@@ -52,5 +53,21 @@ grep -r "PLACEHOLDER" /tmp/test-dinomem/
 
 Use the GitHub issue template. Include:
 - OS and version
-- OpenClaw version (`openclaw --version`)
+- Harness + version (e.g. OpenClaw `openclaw --version`, Muse, or generic-adapter target) and which `--harness` path you installed with
 - Relevant log output from `<workspace>/logs/`
+
+## Writing a harness adapter
+
+dinomem core is harness-agnostic; adapters wire it into one harness.
+Read `docs/HARNESS.md` (core/adapter boundary, capability contract,
+tiers) and the checklist in `adapters/README.md` first. Start from
+`adapters/generic/` — the neutral reference implementation — and ship
+`install.sh` / `verify.sh` / `uninstall.sh` / `README.md` /
+`agents-block.md` / `schedules.md` / `skills/` with a temp-dir test in
+`test/`. Non-negotiables: idempotent, `--dry-run` writes nothing,
+marker-bounded backup-first instruction edits, never rewrite a
+`MEMORY.md` the adapter does not own, schedules documented for the
+workspace host (never ephemeral harness timers), no data-plane moves,
+no secret copying. Dispatch is explicit (`--harness <name>`);
+`--harness auto` only gains a harness with a reliable fingerprint and
+fail-closed ambiguity — generic is never auto-selected.

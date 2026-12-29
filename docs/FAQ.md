@@ -1,7 +1,12 @@
 ## FAQ
 
+> dinomem is harness-agnostic (OpenClaw & Muse Tier 1, generic adapter Tier 2 — see [HARNESS.md](HARNESS.md)). Entries below that name OpenClaw/gateway specifics apply to the OpenClaw lane; core memory behavior is the same on every harness.
+
+**Which harness should I pick?**
+OpenClaw for the full data-plane install, Muse for a tested adapter over an existing workspace, `--harness generic` for any other shell-capable agent (Claude Code, Codex, Hermes, Cursor-class, …). `--harness auto` detects OpenClaw vs Muse and fails closed if ambiguous; it never guesses generic. See [adapters/README.md](../adapters/README.md).
+
 **Does it work without Docker?**
-TEI requires Docker. Without it, `memory_search` falls back to OpenClaw's built-in search (less accurate). Use `--no-docker` to skip TEI setup and configure a remote embedding server manually.
+TEI requires Docker. Without it, search falls back to the harness's built-in memory search where one exists (on OpenClaw, its native search — less accurate). Use `--no-docker` to skip TEI setup and configure a remote embedding server manually.
 
 **How much disk space does it use?**
 TEI model: ~80MB. Memory files: minimal (text only). Vector DB grows with usage — roughly 1–2MB per 1000 memory entries.
@@ -15,23 +20,23 @@ Fix: `python3 procedures/memory_cache_prune.py` (add `--dry-run` first to see th
 Not natively. Use WSL2 with Ubuntu.
 
 **Will it affect my existing agent config?**
-The installer patches `openclaw.json` and appends to `AGENTS.md`. It does not delete anything. Use `--force` only to overwrite existing scripts. See [OpenClaw config patches](../README.md#openclaw-config-patches) for the exact keys it writes.
+On the OpenClaw lane the installer patches `openclaw.json` and appends to `AGENTS.md`; Muse/generic adapters only add wrapper skills, a config, and a marker-bounded instruction block. It does not delete anything. Use `--force` only to overwrite existing scripts. See [OpenClaw config patches](../README.md#openclaw-config-patches) for the exact keys it writes.
 
 **Should I set `reserveTokens` and `keepRecentTokens`?**
 See [Compaction tuning](../README.md#compaction-tuning-manual-strongly-recommended) in the README.
 
 **What LLM does it use for memory extraction?**
-Your OpenClaw default model via the gateway. Falls back to OpenRouter (`google/gemini-2.5-flash`) if the gateway call fails. To cut cost, set `DINOMEM_CHEAP_MODEL` (routes the no-reasoning bulk scripts). Note: this covers dinomem's own scripts only — OpenClaw's compaction and memory-flush turns are separate, same-tier levers (`compaction.model` and `compaction.memoryFlush.model`). See [Model selection](../README.md#model-selection) and [Compaction tuning](../README.md#compaction-tuning-manual-strongly-recommended) in the README.
+On the OpenClaw lane: your OpenClaw default model via the gateway. On other harnesses, host-side bulk jobs use `DINOMEM_CHEAP_MODEL` / the workspace host's configured route. Falls back to OpenRouter (`google/gemini-2.5-flash`) if the gateway call fails. To cut cost, set `DINOMEM_CHEAP_MODEL` (routes the no-reasoning bulk scripts). Note: this covers dinomem's own scripts only — OpenClaw's compaction and memory-flush turns are separate, same-tier levers (`compaction.model` and `compaction.memoryFlush.model`). See [Model selection](../README.md#model-selection) and [Compaction tuning](../README.md#compaction-tuning-manual-strongly-recommended) in the README.
 
 **What happens at 100k memories? Does review scale?**
 Memory stays bounded by design, not just by deletion. dinomem is not append-only — items expire via TTL, get deleted by daily batched review, and get merged by daily dedup. In practice, 5,000 sessions rarely produces 5,000 memories because redundant and stale items are continuously removed.
 
 For large collections, `memory_review.py` uses batched review (adaptive N files per run, full cycle ~7 days) and an embedding pre-filter (TEI clusters similar files, conflict candidates reviewed first). Review never loads all memories at once — it scales with collection size, not against it.
 
-**How is this different from OpenClaw's built-in memory?**
+**How is this different from my harness's built-in memory (e.g. OpenClaw's)?**
 See [Why dinomem is different](../README.md#why-dinomem-is-different) in the README.
 
-Short version: OpenClaw retrieves memories. dinomem creates and maintains them.
+Short version: harness built-in memory retrieves memories. dinomem creates and maintains them — on any harness.
 
 **How are prompts designed for extraction?**
 `extract_memory.py` uses structured prompts with explicit output format and per-item tagging: `[factual]`, `[pattern]`, `[decision]`, `[uncertain]`, `[preference]`, `[lesson]`, etc. Each item is extracted independently with a confidence signal. Not freeform — the LLM is constrained to produce structured, typed output.

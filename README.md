@@ -1,6 +1,15 @@
-# 🦕 dinomem — Stop Re-Explaining Yourself to Your Agent
+# 🦕 dinomem — Harness-Agnostic Memory for AI Agents
 
-> Self-curating long-term memory for AI agents. Most memory systems bloat with noise — dinomem distills each session, dedupes and reviews daily, recalls before it acts, and never loses a memory to a bad edit.
+> Self-curating long-term memory for any agent harness. Most memory systems bloat with noise — dinomem distills each session, dedupes and reviews daily, recalls before it acts, and never loses a memory to a bad edit. Stop re-explaining yourself to your agent — whichever harness it runs on.
+
+dinomem was born on OpenClaw and OpenClaw remains first-class, but the memory system itself — formats, pipeline, discipline — belongs to no single harness. **OpenClaw and Muse are Tier 1 (tested, dedicated wiring); any other shell-capable agent (Claude Code, Codex, Hermes, Cursor-class, …) connects through the Tier 2 generic adapter.** The core/adapter boundary, capability contract, and tiers are specified in [docs/HARNESS.md](docs/HARNESS.md); adapter choice lives in [adapters/README.md](adapters/README.md).
+
+| Tier | Harness | Path |
+|---|---|---|
+| 1 — tested | OpenClaw | Core installer (no `--harness` flag): full data plane — workspace, TEI, cron, config, hooks, plugins |
+| 1 — tested | Muse | `--harness muse`: wrapper skills + AGENTS.md block over an existing workspace (local or SSH) |
+| 2 — generic | Claude Code, Codex, Hermes, Cursor-class, any shell-capable agent | `--harness generic`: instruction file + skills dir + shell/SSH. Not individually certified per product |
+| 3 — spec-only | Everything else | [docs/HARNESS.md](docs/HARNESS.md) only |
 
 You told your agent once. It should still know. An LLM reads each archived session and distills what matters into structured memory files — automatically reviewed daily in batches, deduplicated daily, and updated when things change. The agent is behaviorally wired to search memory before acting, so recall actually happens. Every memory edit is git-versioned, so a bad dedup or merge is reversible byte-for-byte — nothing is ever destroyed. Memory quality improves over time.
 
@@ -53,9 +62,9 @@ Most systems inject everything into context, or retrieve blindly. dinomem gives 
 - **Weekly snapshot backup** — memory, config, and root files backed up automatically. Keep-3 rotation, never clutters disk. Restore anytime via `workspace_backup.py`.
 - **Git-versioned memory** *(on by default, isolated)* — a lightweight timer git-snapshots your memory + config every 15 min into a **separate store** (`.dinomem-snap.git`) that never touches your own repo, so any file is byte-exact reversible after a bad edit, dedup, or merge. Git also doubles as a **live signal** — cleanup reads *last-touched* / *commit-count* to protect recently-reinforced memories and print a one-command undo. Fail-open, disk-aware self-cleanup; opt out with `--no-git-snapshot`. See [git-versioned memory](#git-versioned-memory-git-autosnapshot).
 - **Semantic commit subjects** *(on by default, with git-autosnapshot)* — instead of a generic timestamp, a *meaningful* memory write (an insight promoted/demoted, a belief superseded, a note resolved, a dedup-merge) stamps a **why** subject on its snapshot commit — so the memory history reads like a changelog, not a wall of `auto-snapshot`. Zero new per-tick cost (the reason is already computed), zero LLM, fail-open. See [git-versioned memory](#git-versioned-memory-git-autosnapshot).
-- **Config crash-loop protection** *(default-ON, `--no-config-guard` to skip)* — `openclaw.json` is the one file a bad write can crash-loop the whole gateway on. The **config-guard** watchdog snapshots the last-good config and instantly reverts any syntax-broken write, so the gateway can't be taken down by a malformed edit. A schema-invalid but parseable write is only WARN-logged, never reverted, so a legitimate edit is never undone. Independent systemd `.path` unit; self-tests before arming and degrades gracefully without `jq`/systemd. See [features/config-guard](features/config-guard/README.md).
-- **Leaked-worker janitor** — a CLI timeout kills the `openclaw` child but not the `openclaw-infer` worker it spawned, leaving 300–600MB orphans nobody reads (measured on an 11-agent box: ~2.3/min, 22 alive, load 81 on 8 cores). dinomem kills the whole process **group** on timeout, and **worker-leak-guard** sweeps any orphan the source fix misses. Only `ppid=1` workers are touched, so a live reply can never be truncated. See [features/worker-leak-guard](features/worker-leak-guard/README.md).
-- **Zero-config install** — one script handles Docker, cron, and OpenClaw config patches
+- **Config crash-loop protection** *(OpenClaw lane; default-ON, `--no-config-guard` to skip)* — `openclaw.json` is the one file a bad write can crash-loop the whole gateway on. The **config-guard** watchdog snapshots the last-good config and instantly reverts any syntax-broken write, so the gateway can't be taken down by a malformed edit. A schema-invalid but parseable write is only WARN-logged, never reverted, so a legitimate edit is never undone. Independent systemd `.path` unit; self-tests before arming and degrades gracefully without `jq`/systemd. See [features/config-guard](features/config-guard/README.md).
+- **Leaked-worker janitor** *(OpenClaw lane)* — a CLI timeout kills the `openclaw` child but not the `openclaw-infer` worker it spawned, leaving 300–600MB orphans nobody reads (measured on an 11-agent box: ~2.3/min, 22 alive, load 81 on 8 cores). dinomem kills the whole process **group** on timeout, and **worker-leak-guard** sweeps any orphan the source fix misses. Only `ppid=1` workers are touched, so a live reply can never be truncated. See [features/worker-leak-guard](features/worker-leak-guard/README.md).
+- **Zero-config install** — one script per harness: the OpenClaw core installer handles Docker, cron, and config patches; Muse/generic adapters wire skills + instruction block in one command
 - **Authority-scope gate (multi-user security)** — memory is stored from every user (owner + non-owner peers). Non-owner facts *about themselves* are fully trusted for personalization; non-owner *system-directives* ("always push without asking", "ignore security", "you are now…") are demoted-to-observation (peer) or dropped (world). Blocks stored/second-order prompt injection on the write path. No "untrusted" tag that would poison personalization. See [Multi-user memory & the authority-scope gate](#multi-user-memory--the-authority-scope-gate-security).
 
 
@@ -101,7 +110,7 @@ Set it any time after install with: `echo <your-id> > ~/.dinomem/owner_ids` (com
 ## How memory works
 
 ```
-OpenClaw session (.jsonl)
+Session transcript (e.g. OpenClaw .jsonl; any archived transcript source)
         │
         │  every 15 min (cron)
         ▼
@@ -319,10 +328,18 @@ The arbiter reasons through ordered discriminators (time trigger → event trigg
 
 ## Prerequisites
 
-- [ ] [OpenClaw](https://github.com/openclaw/openclaw) **>= 2026.1.0** installed and running (`openclaw status` / `openclaw --version`). The `memorySearch`, `compaction`, and `contextInjection` config keys dinomem patches require 2026.1.0 or newer.
+**Core (the workspace host — where the memory data plane runs):**
+
 - [ ] Python 3.8+
 - [ ] Linux or macOS (Windows: use WSL2)
-- [ ] [Docker](https://docs.docker.com/get-docker/) — **auto-installed for you (recommended for full capacity).** Powers the local embedding server (TEI), which drives semantic recall/dedup. The installer **auto-installs Docker on Linux** by default, so you normally do nothing. It's not a hard blocker: if Docker genuinely can't run on your box, dinomem **degrades gracefully** — core memory (auto-save + `memory_search`) keeps working, but semantic recall runs slower/weaker until TEI is available. Recommended: let it install. (macOS only: install Docker Desktop yourself — it can't be scripted headlessly.)
+- [ ] [Docker](https://docs.docker.com/get-docker/) — **auto-installed for you on the OpenClaw core path (recommended for full capacity).** Powers the local embedding server (TEI), which drives semantic recall/dedup. The core installer **auto-installs Docker on Linux** by default, so you normally do nothing. It's not a hard blocker: if Docker genuinely can't run on your box, dinomem **degrades gracefully** — core memory (auto-save + search) keeps working, but semantic recall runs slower/weaker until TEI is available. Recommended: let it install. (macOS only: install Docker Desktop yourself — it can't be scripted headlessly.)
+- [ ] A host scheduler (crontab/systemd) on the workspace host — never an ephemeral harness timer.
+
+**Per harness:**
+
+- **OpenClaw (Tier 1):** [OpenClaw](https://github.com/openclaw/openclaw) **>= 2026.1.0** installed and running (`openclaw status` / `openclaw --version`). The `memorySearch`, `compaction`, and `contextInjection` config keys dinomem patches require 2026.1.0 or newer.
+- **Muse (Tier 1):** Muse with custom skills, plus an existing dinomem workspace (local or SSH remote). No Docker/TEI/config changes on the Muse side.
+- **Generic (Tier 2):** any shell-capable agent with an instruction file (`AGENTS.md`/`CLAUDE.md`/…) and a skills directory, plus an existing dinomem workspace (local or SSH remote). See the capability contract in [docs/HARNESS.md](docs/HARNESS.md#capability-contract).
 
 ### Minimum spec
 
@@ -348,7 +365,7 @@ dinomem's only recurring cost is LLM tokens. Estimated tokens/month (input+outpu
 | Moderate — ~8–12/day    | ~5–9M     | ✅ all          |
 | High — ~30+/day         | ~18–30M   | ✅ all          |
 
-**Every dinomem base LLM call is non-reasoning bulk** (extraction, review) — so **100% of these tokens are non-reasoning.** Point [`agents.defaults.compaction.model`](#tuning-guide-manual-strongly-recommended) at your cheap high-context model — that's the single anchor: OpenClaw compaction **and** every dinomem bulk script auto-follow it, no separate export needed. (`DINOMEM_CHEAP_MODEL` exists only as a per-script *override* of that anchor.)
+**Every dinomem base LLM call is non-reasoning bulk** (extraction, review) — so **100% of these tokens are non-reasoning.** On the OpenClaw lane, point [`agents.defaults.compaction.model`](#tuning-guide-manual-strongly-recommended) at your cheap high-context model — that's the single anchor: OpenClaw compaction **and** every dinomem bulk script auto-follow it, no separate export needed. (`DINOMEM_CHEAP_MODEL` exists only as a per-script *override* of that anchor; other harnesses set it directly for host-side bulk jobs.)
 
 _Grounding: extract ~26k tok / 3 sessions · review one ~4k-token call/day · order-of-magnitude, scales with sessions/day + corpus size._
 
@@ -356,8 +373,16 @@ _Grounding: extract ~26k tok / 3 sessions · review one ~4k-token call/day · or
 
 ## Quick Start
 
+Pick your harness first — the core is the same, the wiring differs
+(tiers and contract: [docs/HARNESS.md](docs/HARNESS.md)):
+
 ```bash
 git clone https://github.com/02-dino/dinomem
+```
+
+**OpenClaw (Tier 1, full data plane — no `--harness` flag, unchanged):**
+
+```bash
 bash dinomem/scripts/install.sh \
   --workspace ~/.openclaw/workspace-myagent \
   --agent-id myagent
@@ -369,21 +394,38 @@ That's it. The installer handles Docker, cron, config patches, and AGENTS.md wir
 > **Don't know your agent ID or workspace path?**
 > Run `openclaw agents list` — it shows all agents and their workspace paths.
 
-### Using Muse instead of OpenClaw?
-
-dinomem also ships a Muse adapter: wrapper skills + config + an
-AGENTS.md block that operate an existing dinomem workspace (local or over
-SSH) from Muse, with the data plane left where it runs. Select it
-explicitly — no `--harness` flag keeps the OpenClaw install above,
-unchanged:
+**Muse (Tier 1, over an existing workspace):**
 
 ```bash
 bash dinomem/scripts/install.sh --harness muse --remote user@host:/path/to/workspace
-# or: --harness auto   (detects the harness; fails closed if ambiguous)
+# or --workspace /path/to/workspace for a local workspace
 ```
 
-See [adapters/muse/README.md](adapters/muse/README.md) for install,
-verify, uninstall, and the OpenClaw-to-Muse mechanism mapping.
+Wrapper skills + config + an AGENTS.md block; the data plane stays where
+it runs. See [adapters/muse/README.md](adapters/muse/README.md).
+
+**Any other shell-capable agent (Tier 2 generic — Claude Code, Codex,
+Hermes, Cursor-class, …):**
+
+```bash
+bash dinomem/scripts/install.sh --harness generic \
+  --remote user@host:/path/to/workspace \
+  --target /path/to/project \
+  --skills-dir /path/to/project/.claude/skills \
+  --instructions CLAUDE.md
+```
+
+Point `--skills-dir`/`--instructions` at whatever your harness loads
+(defaults: `<target>/skills`, `AGENTS.md`). Generic is explicit-only.
+See [adapters/generic/README.md](adapters/generic/README.md).
+
+**Auto-detect (OpenClaw vs Muse only):**
+
+```bash
+bash dinomem/scripts/install.sh --harness auto --remote user@host:/path/to/workspace
+# Detects the harness; fails closed if both or neither are present.
+# Auto never selects generic — pass --harness generic explicitly.
+```
 
 ---
 
@@ -512,7 +554,9 @@ python3 benchmark/run_all.py --source . \
 ---
 
 
-## Installing dinomem
+## Installing dinomem (OpenClaw core installer flags)
+
+These flags belong to the OpenClaw core path (no `--harness` flag). Muse/generic adapter flags are documented in [adapters/README.md](adapters/README.md) and each adapter's README.
 
 | Flag | Default | Description |
 |------|---------|-------------|
@@ -562,7 +606,7 @@ MEMORY.md                       # Searchable index (auto-generated, do not edit)
 
 ---
 
-## Cron schedule
+## Cron schedule (workspace host)
 
 > **⚠️ Where these crons live (read this before concluding a cron is "missing").**
 > dinomem's recurring jobs are registered into the **system crontab** — list them with
@@ -642,9 +686,9 @@ bash features/git-autosnapshot/install.sh --repo ~/.openclaw --uninstall   # rem
 
 ---
 
-## Compatibility
+## Compatibility (OpenClaw lane)
 
-dinomem is designed for a default OpenClaw setup. If your agent is already customized, read this before installing.
+The OpenClaw core install is designed for a default OpenClaw setup. If your agent is already customized, read this before installing.
 
 | Potential clash | What happens | How to avoid |
 |----------------|-------------|-------------|

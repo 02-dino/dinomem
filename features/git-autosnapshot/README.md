@@ -1,6 +1,6 @@
 # git-autosnapshot
 
-Automatic, local git **changelog** of your OpenClaw agent workspace — `git log` reads as a why-history of what changed and when, that runs itself.
+Automatic, local git **changelog** of your agent workspace (any harness; examples use OpenClaw paths) — `git log` reads as a why-history of what changed and when, that runs itself.
 
 Every N minutes it commits changes to your agent's own workspace files (edits **and** brand-new files) **plus a secret-masked copy of the `openclaw.json` that governs it** so config drift is on the record too. Local-only by default: no remote, nothing leaves the box.
 

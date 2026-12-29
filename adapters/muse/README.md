@@ -1,4 +1,6 @@
-# dinomem on Muse
+# dinomem on Muse (Tier 1)
+
+> One of the dinomem harness adapters — see [adapters/README.md](../README.md) for tiers/choosing and [docs/HARNESS.md](../../docs/HARNESS.md) for the spec. Not on Muse or OpenClaw? Use the [generic adapter](../generic/README.md).
 
 Muse support for dinomem: wrapper skills, config, and an AGENTS.md block
 that let a Muse agent operate an existing dinomem workspace — local, or

@@ -1,6 +1,6 @@
 ---
 name: hook-config
-description: Create, list, or remove agent event hooks (run logic on gateway events — session start, inbound message, command, compaction, gateway lifecycle) by routing intent to dinomem's hook_tool.py. Read this when the user implies reacting to an event, "every time X happens", or automating on a lifecycle event.
+description: Create, list, or remove agent event hooks (OpenClaw lane: run logic on gateway events — session start, inbound message, command, compaction, gateway lifecycle; other harnesses use their native hooks or host-side checks per docs/HARNESS.md) by routing intent to dinomem's hook_tool.py. Read this when the user implies reacting to an event, "every time X happens", or automating on a lifecycle event.
 ---
 
 # Hook-config (dinomem)

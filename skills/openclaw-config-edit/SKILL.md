@@ -1,6 +1,6 @@
 ---
 name: openclaw-config-edit
-description: Safely edit openclaw.json (gateway config) and roll shared extension/engine changes across multiple gateways: validate schema before restart to avoid crash-loops, canary one service before the fleet. Read this before any openclaw.json change — adding tools, plugins, agent fields, nonOwner allowlists, channels — before restarting more than one gateway, and when a bootstrap file is near its character cap, before trimming any content.
+description: OpenClaw lane only: safely edit openclaw.json (gateway config) and roll shared extension/engine changes across multiple gateways: validate schema before restart to avoid crash-loops, canary one service before the fleet. Read this before any openclaw.json change — adding tools, plugins, agent fields, nonOwner allowlists, channels — before restarting more than one gateway, and when a bootstrap file is near its character cap, before trimming any content.
 ---
 
 # Editing openclaw.json (gateway config)

@@ -1,5 +1,7 @@
 # Tuning guide (manual, strongly recommended)
 
+> Compaction/model-anchor knobs below are OpenClaw-lane specifics. The principle is harness-agnostic: bulk extraction/review is non-reasoning work — point it at your cheapest high-context model (`DINOMEM_CHEAP_MODEL` on non-OpenClaw lanes). See [HARNESS.md](HARNESS.md).
+
 Not patched automatically — skipping these hurts cost, performance, response speed, and memory quality. Set based on your model.
 
 ---

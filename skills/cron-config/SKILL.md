@@ -1,6 +1,6 @@
 ---
 name: cron-config
-description: Create, list, or remove agent cron jobs (reminders, checks, recurring agent work) by routing intent to dinomem's cron_tool.py. Read this when the user implies scheduling, reminding, recurring checks, or automation timing.
+description: Create, list, or remove agent cron jobs (reminders, checks, recurring agent work) by routing intent to dinomem's cron_tool.py. Schedules live on the workspace host (crontab/systemd), never on ephemeral harness timers. Read this when the user implies scheduling, reminding, recurring checks, or automation timing.
 ---
 
 # Cron-config (dinomem)

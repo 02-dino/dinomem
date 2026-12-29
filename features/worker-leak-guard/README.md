@@ -1,6 +1,6 @@
 # worker-leak-guard
 
-Cron janitor that trims **orphaned OpenClaw inference workers**.
+Cron janitor that trims **orphaned OpenClaw inference workers** (OpenClaw lane).
 
 ## The leak
 

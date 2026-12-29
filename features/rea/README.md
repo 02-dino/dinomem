@@ -1,6 +1,6 @@
 # rea
 
-Wires the **REA** reverse-engineering capability into an OpenClaw agent.
+Wires the **REA** reverse-engineering capability into an agent (OpenClaw lane wiring shown; REA itself is harness-agnostic).
 
 ## Why dinomem ships it
 

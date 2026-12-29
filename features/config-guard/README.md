@@ -1,4 +1,4 @@
-# config-guard — crash-loop protection for `openclaw.json`
+# config-guard — crash-loop protection for `openclaw.json` (OpenClaw lane)
 
 An **independent systemd watchdog** that reverts `openclaw.json` to the last
 known-good snapshot the instant a write leaves it **syntactically broken** — so a
