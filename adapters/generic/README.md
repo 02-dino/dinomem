@@ -84,6 +84,7 @@ never touches workspace data or `MEMORY.md`. Verify honors
 | Judgment-job schedules | Host crontab/systemd on the workspace host (see schedules.md), cut over per job |
 | System crontab plumbing | Unchanged, on the workspace host |
 | TEI / vector stores | Unchanged, on the workspace host |
+| Compaction-model config | Depends on the harness — declare support in your setup notes; if none exists (as on Muse), bulk jobs route to the workspace-host cheap model. Do not assume an OpenClaw-style `compaction.model` anchor |
 
 ## Non-goals
 

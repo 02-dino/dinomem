@@ -1,6 +1,6 @@
 # Tuning guide (manual, strongly recommended)
 
-> Compaction/model-anchor knobs below are OpenClaw-lane specifics. The principle is harness-agnostic: bulk extraction/review is non-reasoning work — point it at your cheapest high-context model (`DINOMEM_CHEAP_MODEL` on non-OpenClaw lanes). See [HARNESS.md](HARNESS.md).
+> Compaction/model-anchor knobs below are OpenClaw-lane specifics. Muse has no user/agent-configurable compaction-vs-primary model config — its runtime handles compaction — so there is no anchor to tune there; generic harnesses vary and the adapter declares support. The principle is harness-agnostic: bulk extraction/review is non-reasoning work — point it at your cheapest high-context model (`DINOMEM_CHEAP_MODEL` / workspace-host route on non-OpenClaw lanes). See [HARNESS.md](HARNESS.md#optional-capabilities).
 
 Not patched automatically — skipping these hurts cost, performance, response speed, and memory quality. Set based on your model.
 

@@ -71,6 +71,7 @@ non-default SSH identity/known-hosts setups.
 | Gateway/agent crons (judgment) | Host-side triggers on the workspace host, Muse supervising over SSH (see schedules.md), cut over per job |
 | System crontab plumbing | Unchanged, on the workspace host |
 | TEI / vector stores | Unchanged, on the workspace host |
+| Compaction-model config | Not configurable on Muse (runtime-managed; no compaction-vs-primary split). Bulk jobs route to the workspace-host cheap model — no OpenClaw-style `compaction.model` anchor exists here |
 
 ## Non-goals
 

@@ -55,6 +55,25 @@ A harness is dinomem-capable to the degree it provides:
 | Config rules | A safe way to change harness config, if the adapter must | Prefer not touching harness config at all (Muse/generic do not) |
 | Owner / non-owner lanes | A way to tell owner sessions from peer/public ones | Corpus is owner-only; non-owner lanes get generic categories and scoped peer memory only |
 
+### Optional capabilities
+
+Not every harness exposes every knob, and an adapter must declare —
+never imply — support for these:
+
+**Compaction-model config** (choosing a separate, cheaper model for
+context compaction vs the primary model):
+
+| Harness | Support |
+|---|---|
+| OpenClaw (Tier 1) | Configurable: `agents.defaults.compaction.model` is the anchor — OpenClaw compaction and every dinomem bulk script auto-follow it; `DINOMEM_CHEAP_MODEL` is a per-script override |
+| Muse (Tier 1) | **Not configurable.** Muse has no user/agent-configurable compaction-vs-primary model split; the runtime handles compaction. There is no compaction anchor to set, and docs must not imply one. Bulk extraction/review jobs route to the workspace host's cheap model (`DINOMEM_CHEAP_MODEL` / host route) instead |
+| Generic (Tier 2) | Depends on the harness. The adapter/user declares whether a compaction-model knob exists; if it does not, bulk jobs route to the workspace-host cheap model as on Muse |
+
+The same declare-don't-imply rule applies to other optional knobs
+(native hooks, recall-gate enforcement, session-reset triggers): if the
+harness does not expose it, the adapter degrades to instruction-file
+discipline and says so in its README mapping table.
+
 ## Adapter interface
 
 Every adapter ships the same shape:
