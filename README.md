@@ -369,6 +369,22 @@ That's it. The installer handles Docker, cron, config patches, and AGENTS.md wir
 > **Don't know your agent ID or workspace path?**
 > Run `openclaw agents list` — it shows all agents and their workspace paths.
 
+### Using Muse instead of OpenClaw?
+
+dinomem also ships a Muse adapter: wrapper skills + config + an
+AGENTS.md block that operate an existing dinomem workspace (local or over
+SSH) from Muse, with the data plane left where it runs. Select it
+explicitly — no `--harness` flag keeps the OpenClaw install above,
+unchanged:
+
+```bash
+bash dinomem/scripts/install.sh --harness muse --remote user@host:/path/to/workspace
+# or: --harness auto   (detects the harness; fails closed if ambiguous)
+```
+
+See [adapters/muse/README.md](adapters/muse/README.md) for install,
+verify, uninstall, and the OpenClaw-to-Muse mechanism mapping.
+
 ---
 
 ## Security: TEI is bound to localhost only
