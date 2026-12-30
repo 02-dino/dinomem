@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cursor_adapter_test.sh -- cursor first-class adapter install/verify/
+# cursor_adapter_test.sh -- cursor adapter install/verify/
 # idempotency/uninstall, plus --harness dispatch and auto fingerprint.
 # Fully sandboxed in mktemp.
 set -u

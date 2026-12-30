@@ -78,7 +78,7 @@ echo "DINOMEM_WATCHDOG_CONFIGURED=1" >> /etc/openclaw/gateway.env
 ## Verify
 
 ```bash
-# Check doctor.sh no longer warns:
+# Check doctor.sh output:
 bash <dinomem-base-dir>/scripts/doctor.sh | grep watchdog
 # Expected: [ok]   DINOMEM_WATCHDOG_CONFIGURED is set
 

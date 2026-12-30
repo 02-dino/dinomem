@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dinomem OpenAI Agents SDK (Python) adapter installer (first-class native adapter).
+# dinomem OpenAI Agents SDK (Python) adapter installer.
 # The OpenAI Agents SDK is a library, not a hosted harness: there is no instruction file or skills directory it auto-loads. This adapter installs an importable `dinomem_openai_agents` package (function tools + run hooks + instruction constant) into your project, plus an `AGENTS.md` block for coding agents working on the app. Wire it explicitly: `Agent(instructions=DINOMEM_INSTRUCTIONS, tools=make_tools(owner=True))` and `Runner.run(..., hooks=DinomemHooks())`.
 set -euo pipefail
 HARNESS_ID="openai-agents-sdk"

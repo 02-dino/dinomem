@@ -1,6 +1,6 @@
 ---
 name: memory-pinning
-description: Create durable dinomem memory from Hermes Agent (Nous Research) (first-class adapter): permanent _pin_ facts and transient _note_ todos/reminders/projects in the dinomem workspace, while curated facts stay in the harness native memory if it has one. Read when the user says remember/pin/note this or deferred work is committed.
+description: Create durable dinomem memory from Hermes Agent (Nous Research): permanent _pin_ facts and transient _note_ todos/reminders/projects in the dinomem workspace, while curated facts stay in the harness native memory if it has one. Read when the user says remember/pin/note this or deferred work is committed.
 ---
 
 # Memory pinning (dinomem, Hermes Agent (Nous Research) adapter)

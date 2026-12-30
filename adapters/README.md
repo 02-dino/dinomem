@@ -1,47 +1,47 @@
-# dinomem adapters — every harness first-class
+# dinomem adapters
 
-dinomem core is harness-agnostic (see [docs/HARNESS.md](../docs/HARNESS.md)
-for the core/adapter boundary and capability contract). An adapter wires
-that core into one agent harness using its **native** instruction and
-skills surfaces, plus a config pointing at the dinomem workspace (local or
-SSH remote). The data plane — archive, indexes, embedding services, bulk
-jobs — stays on the workspace host.
+An adapter wires the harness-agnostic dinomem core into one agent harness
+through its native instruction and skills surfaces, plus a config pointing
+at the dinomem workspace (local or SSH remote). Supported: OpenClaw (core
+installer), Muse, Claude Code, Codex (OpenAI), Cursor, Hermes Agent,
+OpenAI Agents SDK, and generic for unnamed shell-capable agents. The
+capability matrix, evidence labels, and core/adapter contract are in
+[docs/HARNESS.md](../docs/HARNESS.md#capability-matrix).
 
-There are no support tiers. Every named harness below has a dedicated
-adapter with identical flags, idempotency, backup, verify, and uninstall
-behavior, exercised by temp-dir tests in `test/`. What differs per harness
-is mechanism and evidence, stated honestly in the matrix: OpenClaw and
-Muse are exercised on live installs; the other adapters are
-installer-tested (temp-dir install/verify/uninstall + dispatch) against
-each harness's documented native surfaces, not yet live-certified on every
-product version.
+## Common adapter behavior
 
-## Capability matrix
+Every adapter except the OpenClaw core installer operates an **existing**
+workspace. It installs wrapper skills (`memory-pinning`, `dinomem-memory`),
+a `dinomem-<harness>/config.json` in the skills dir, a `schedules.md`
+host-side jobs doc, and a marker-bounded block in the harness's instruction
+file. It does not install Docker/TEI, patch harness config, create crons,
+copy secrets, or touch `MEMORY.md`; the data plane (archive, indexes,
+embedding services, bulk jobs) stays on the workspace host, and schedules
+stay there too (see each adapter's `schedules.md`).
 
-| Harness | `--harness` | Native instruction surface | Native skills surface | Evidence |
-|---|---|---|---|---|
-| OpenClaw | *(none — unchanged)* / `openclaw` | `AGENTS.md` + hooks/plugins | workspace skills | Live install; full data plane (workspace, TEI, cron, config, hooks, plugins) |
-| Muse | `muse` | `~/AGENTS.md` block | `~/workspace/custom-skills/` | Live install over existing workspace (local/SSH) |
-| Claude Code | `claude-code` | `CLAUDE.md` (project) / `~/.claude/CLAUDE.md` (user) | `.claude/skills/` / `~/.claude/skills/` | Installer-tested |
-| Codex (OpenAI) | `codex` | `AGENTS.md` chain (`~/.codex/AGENTS.md` global) | `.agents/skills/` (repo) / `~/.agents/skills/` (personal); legacy `~/.codex/skills/` deprecated but still scanned | Installer-tested |
-| Cursor | `cursor` | `.cursor/rules/dinomem.mdc` (`alwaysApply: true`) | `.cursor/skills/` | Installer-tested |
-| Hermes Agent (Nous Research) | `hermes` | `AGENTS.md` in profile/working dir (`.hermes.md` takes precedence) | `~/.hermes/skills/`; project `.agents/skills/` after `hermes skills trust` | Installer-tested |
-| OpenAI Agents SDK (Python) | `openai-agents-sdk` | None auto-loaded (library): `DINOMEM_INSTRUCTIONS` → `Agent(instructions=...)`; `AGENTS.md` block for coding agents on the app | None auto-loaded: importable `dinomem_openai_agents` package — `function_tool` memory tools + `RunHooks` + example agent | Installer-tested incl. tool search/pin smoke (stdlib; SDK optional at import) |
-| Any other shell-capable agent | `generic` | `--instructions` file you point at | `--skills-dir` you point at | Installer-tested; explicit-only, never auto-selected |
-| ChatGPT (hosted product) | — | No local instruction file | No local skills/workspace | **Not a local harness.** ChatGPT cannot read your workspace, run shell/SSH, or load skills. The only routes are remote: build/host an MCP server or API that exposes dinomem tools to it (not shipped here), or paste/export memory manually. Anyone claiming a local ChatGPT adapter is faking the mechanism |
+Shared flags: `--workspace PATH` or `--remote user@host:PATH`, `--target
+DIR`, `--skills-dir DIR`, `--instructions FILE` (relative = against
+`--target`; `MEMORY.md` is refused), `--dry-run` (writes nothing),
+`--force` (allow repointing an existing config). Muse uses `--muse-home`
+instead of target/skills/instructions. Installs are idempotent; the
+instruction file and config are backed up (timestamped) before any change,
+the block is replaced in place on re-run, and if the instruction file is
+not script-writable the block is saved as `agents-block.pending.md` next to
+the config. `verify.sh` is read-only and honors `DINOMEM_SSH_OPTS`;
+`uninstall.sh` removes exactly what install added and never touches
+workspace data or `MEMORY.md`.
 
-All adapters except the OpenClaw core installer operate an **existing**
-workspace; they do not install Docker/TEI, patch harness config, create
-crons, or touch `MEMORY.md`. Schedules stay on the workspace host (see each
-adapter's `schedules.md`).
+`--harness auto` fingerprints the named harnesses and selects only when
+exactly one is detected; ambiguity or none fails closed. Generic is
+explicit-only and never auto-selected.
 
-## Choosing
+## Install
 
 ```bash
-# OpenClaw — full data plane, no flag, exactly as before
+# OpenClaw — full data plane, no flag
 bash scripts/install.sh --workspace ~/.openclaw/workspace-<agent> --agent-id <agent>
 
-# Any named harness over an existing workspace (local or SSH remote)
+# Adapter over an existing workspace (local or SSH remote)
 bash scripts/install.sh --harness muse            --remote user@host:/path/to/workspace
 bash scripts/install.sh --harness claude-code     --remote user@host:/path/to/workspace --target /path/to/project
 bash scripts/install.sh --harness codex           --remote user@host:/path/to/workspace --target /path/to/project
@@ -53,15 +53,15 @@ bash scripts/install.sh --harness openai-agents-sdk --remote user@host:/path/to/
 bash scripts/install.sh --harness generic --remote user@host:/path/to/workspace \
   --target <harness-home> --skills-dir <skills> --instructions <AGENTS.md|CLAUDE.md|...>
 
-# Auto-detect: fingerprints every named harness, selects only if exactly
-# one is detected, fails closed on ambiguity/none, never selects generic
+# Auto-detect (exactly one named harness, else fails closed)
 bash scripts/install.sh --harness auto --remote user@host:/path/to/workspace
 ```
 
-Per-adapter flags are identical: `--workspace|--remote`, `--target`,
-`--skills-dir`, `--instructions`, `--dry-run`, `--force` (Muse:
-`--muse-home` instead of target/skills/instructions). Each adapter's
-README documents its native defaults, mechanism mapping, and caveats.
+Each adapter's README documents its defaults, mechanism mapping, and
+caveats: [muse](muse/README.md), [claude-code](claude-code/README.md),
+[codex](codex/README.md), [cursor](cursor/README.md),
+[hermes](hermes/README.md), [openai-agents-sdk](openai-agents-sdk/README.md),
+[generic](generic/README.md).
 
 ## Writing a new adapter
 
@@ -69,21 +69,16 @@ Copy `generic/` as the neutral reference (or a named adapter for the
 shared-engine shape in `_shared/lib.sh`) and satisfy the interface in
 [docs/HARNESS.md](../docs/HARNESS.md#adapter-interface):
 
-- [ ] `install.sh` — `--workspace|--remote`, `--dry-run` (writes
-      nothing), `--force` (config change), idempotent, marker-bounded
-      instruction block with backup-first, pending-block fallback if the
-      instruction file is not script-writable
-- [ ] `verify.sh` — read-only, same locating flags, `VERIFY: OK/FAILED`
-- [ ] `uninstall.sh` — removes exactly what install added, `--dry-run`
-      parity, never touches workspace data or `MEMORY.md`
+- [ ] `install.sh` / `verify.sh` / `uninstall.sh` with the shared flags and
+      behavior above
 - [ ] `README.md` — prerequisites, install/verify/uninstall, mechanism
-      mapping table, honest non-goals and evidence level
+      mapping, limits, evidence level
 - [ ] `agents-block.md`, `schedules.md`, `skills/` (recall-first,
       owner-only corpus gate, surface arbiter, host-cron rule)
 - [ ] Temp-dir test in `test/` covering dry-run no-writes, install,
       verify, idempotency, `MEMORY.md` untouched, uninstall, dispatch
-- [ ] Dispatch entry in `scripts/install.sh` (explicit selection;
-      `auto` only with a reliable fingerprint and fail-closed ambiguity)
-- [ ] Capability-matrix row here + in `docs/HARNESS.md`, honest about
-      what the harness cannot do
+- [ ] Dispatch entry in `scripts/install.sh` (`auto` only with a reliable
+      fingerprint and fail-closed ambiguity)
+- [ ] Capability-matrix row in `docs/HARNESS.md`, stating what the harness
+      cannot do
 - [ ] No core-format forks, no data-plane moves, no secret copying

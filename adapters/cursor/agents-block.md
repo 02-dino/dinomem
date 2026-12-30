@@ -20,4 +20,4 @@ alwaysApply: true
 - Schedules live on the workspace host (crontab/systemd), never on
   ephemeral harness timers. Bulk extraction/review/cleanup stays on the
   workspace host. This adapter never writes MEMORY.md.
-- Rules apply to Cursor Agent chat, not Tab completion or inline edit. The legacy `.cursorrules` file is deprecated — this adapter does not write it.
+- Rules apply to Cursor Agent chat, not Tab completion or inline edit. This adapter does not write `.cursorrules`.

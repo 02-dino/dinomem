@@ -119,7 +119,7 @@ dinomem_adapter_install() {
   fi
   _dinomem_resolve_paths
 
-  echo "$REPO $HARNESS_LABEL adapter v$VERSION (first-class native adapter; see docs/HARNESS.md)"
+  echo "$REPO $HARNESS_LABEL adapter v$VERSION (see docs/HARNESS.md)"
   echo "  mode:         $MODE"
   echo "  workspace:    $WS_TARGET"
   echo "  target:       $TARGET"

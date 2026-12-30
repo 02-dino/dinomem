@@ -1,11 +1,11 @@
 ---
 name: dinomem-memory
-description: Operate dinomem memory from Codex (OpenAI) (first-class adapter): recall-first discipline, owner-only corpus gate, open-notes cold start, surface arbiter (record vs govern), host-side scheduling. Read at session start for ongoing work and before claiming prior context is missing.
+description: Operate dinomem memory from Codex (OpenAI): recall-first discipline, owner-only corpus gate, open-notes cold start, surface arbiter (record vs govern), host-side scheduling. Read at session start for ongoing work and before claiming prior context is missing.
 ---
 
 # dinomem memory (Codex (OpenAI) adapter)
 
-Codex reads the `AGENTS.md` chain (global `~/.codex/AGENTS.md`, then repo root to cwd) and discovers skills in `.agents/skills/` (repo) / `~/.agents/skills/` (personal). The legacy `~/.codex/skills/` location is deprecated but still scanned by current Codex; point `--skills-dir ~/.codex/skills` there only if your Codex version requires it.
+Codex reads the `AGENTS.md` chain (global `~/.codex/AGENTS.md`, then repo root to cwd) and discovers skills in `.agents/skills/` (repo) / `~/.agents/skills/` (personal). `~/.codex/skills/` is also scanned by Codex; point `--skills-dir ~/.codex/skills` there only if your Codex version requires it.
 
 ## Workspace access
 
@@ -34,7 +34,7 @@ Before answering from assumption about prior work, decisions, people, or
 preferences: search any native memory the harness provides, then the
 dinomem workspace archive (`memory/`, and hybrid recall tooling if neuron
 is installed). Never claim absence from a single search; check the
-first-class recall tool before concluding a fact is missing.
+recall tool before concluding a fact is missing.
 
 ## Open-notes cold start
 

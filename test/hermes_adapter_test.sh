@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hermes_adapter_test.sh -- hermes first-class adapter install/verify/
+# hermes_adapter_test.sh -- hermes adapter install/verify/
 # idempotency/uninstall, plus --harness dispatch and auto fingerprint.
 # Fully sandboxed in mktemp.
 set -u

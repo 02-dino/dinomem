@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# openai-agents-sdk_adapter_test.sh -- openai-agents-sdk first-class adapter install/verify/
+# openai-agents-sdk_adapter_test.sh -- openai-agents-sdk adapter install/verify/
 # idempotency/uninstall, plus --harness dispatch and auto fingerprint.
 # Fully sandboxed in mktemp.
 set -u

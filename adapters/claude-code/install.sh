@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dinomem Claude Code adapter installer (first-class native adapter).
+# dinomem Claude Code adapter installer.
 # Claude Code loads `CLAUDE.md` every session and discovers project skills in `.claude/skills/<name>/SKILL.md` (personal skills in `~/.claude/skills/`).
 set -euo pipefail
 HARNESS_ID="claude-code"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dinomem Hermes Agent (Nous Research) adapter verifyer (first-class native adapter).
+# dinomem Hermes Agent (Nous Research) adapter verifyer.
 # Hermes Agent reads a project/profile context file (`AGENTS.md` in the working/profile directory; `.hermes.md` takes precedence if present) and loads skills from the profile skills dir (`~/.hermes/skills/` by default; project skills in `.agents/skills/` after `hermes skills trust`).
 set -euo pipefail
 HARNESS_ID="hermes"

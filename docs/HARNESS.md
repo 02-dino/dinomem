@@ -1,15 +1,13 @@
 # dinomem harness spec — core vs adapter
 
-dinomem is a **harness-agnostic** agent memory system. It was born on
-OpenClaw, but the memory system itself — formats, pipeline, discipline —
-does not belong to any one agent harness. **Every named harness is
-first-class**: OpenClaw, Muse, Claude Code, Codex (OpenAI), Cursor,
-Hermes Agent, and the OpenAI Agents SDK each have a dedicated native
-adapter; unnamed shell-capable agents use the generic adapter. There are
-no support tiers — what differs is mechanism and evidence, declared
-honestly per harness below. This document is the contract that keeps it
-that way: what is **core**, what an **adapter** may wire, and what a
-harness must provide.
+dinomem is a **harness-agnostic** agent memory system: the core —
+formats, pipeline, discipline — belongs to no single harness. Supported
+harnesses: OpenClaw, Muse, Claude Code, Codex (OpenAI), Cursor,
+Hermes Agent, and the OpenAI Agents SDK, each with a dedicated adapter
+under `adapters/<harness>/`; unnamed shell-capable agents use the generic
+adapter. ChatGPT (hosted) is remote API/MCP only. This document is the
+contract: what is **core**, what an **adapter** may wire, what a harness
+must provide, and the capability matrix with per-harness evidence.
 
 ## Core vs adapter boundary
 
@@ -113,8 +111,8 @@ Rules every adapter obeys:
   secret copying in adapter installs. Bulk extraction/review/cleanup
   stays on the workspace host.
 - **Schedules are documented, not created** (except the OpenClaw core
-  installer, which owns its host crontab). One operator per job: cut over
-  per job, disable the old harness's copy, never duplicate output.
+  installer, which owns its host crontab). One operator per job; never
+  duplicate a job across harnesses.
 - **Tests in a temp dir**: dry-run no-writes, install, verify,
   idempotent re-install, `MEMORY.md` untouched, uninstall, dispatch.
 
@@ -122,7 +120,7 @@ Rules every adapter obeys:
 
 `scripts/install.sh --harness openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto`:
 
-- **No flag = OpenClaw**, exactly as before (backward compatible).
+- **No flag = OpenClaw** (full data-plane install).
 - Each named harness selects its dedicated adapter explicitly.
 - `auto` fingerprints every named harness (CLI on PATH, harness home/
   project markers such as `.claude/`, `.codex/`, `.cursor/`, `.hermes/`,
@@ -132,29 +130,25 @@ Rules every adapter obeys:
   generic shell agent has no reliable fingerprint, and guessing would wire
   the wrong instruction file. Generic is explicit-only.
 
-## Capability matrix (no tiers)
+## Capability matrix
 
-Every named harness is first-class: dedicated adapter, identical flags
-and safety behavior, temp-dir tests. Evidence differs and is declared:
-OpenClaw and Muse are exercised on live installs; Claude Code, Codex,
-Cursor, Hermes, and the OpenAI Agents SDK adapters are installer-tested
-(temp-dir install/verify/idempotency/uninstall/dispatch against each
-harness's documented native surfaces) and not yet live-certified on every
-product version. Installer-tested is not a lesser tier — it is an honest
-statement of what has been exercised; live reports upgrade the evidence,
-not the support.
+All adapters share the same flags, safety behavior, and temp-dir tests.
+Evidence labels state what is exercised: **live install** (OpenClaw,
+Muse) vs **installer-tested** (temp-dir
+install/verify/idempotency/uninstall/dispatch against the harness's
+documented native surfaces).
 
-| Harness | Native instruction surface | Native skills/tools surface | Limits declared |
-|---|---|---|---|
-| OpenClaw | `AGENTS.md` + hooks/plugins | workspace skills | Full data plane; only path that installs Docker/TEI/cron/config |
-| Muse | `~/AGENTS.md` block | `~/workspace/custom-skills/` | Existing workspace only; no VM timers |
-| Claude Code | `CLAUDE.md` / `~/.claude/CLAUDE.md` | `.claude/skills/` / `~/.claude/skills/` | Auto-memory never written; no config patching |
-| Codex (OpenAI) | `AGENTS.md` chain, `~/.codex/AGENTS.md` global | `.agents/skills/` repo, `~/.agents/skills/` personal; legacy `~/.codex/skills/` deprecated but still scanned | AGENTS.md size cap; `config.toml` never patched |
-| Cursor | `.cursor/rules/dinomem.mdc`, `alwaysApply: true` | `.cursor/skills/` | Agent chat only (not Tab/inline/Bugbot); legacy `.cursorrules` not written |
-| Hermes Agent | `AGENTS.md` in profile/working dir (`.hermes.md` wins if present) | `~/.hermes/skills/`; project `.agents/skills/` after `hermes skills trust` | Native memory/cron stay Hermes-owned; dinomem jobs stay host-side, one operator |
-| OpenAI Agents SDK (Python) | None auto-loaded (library): `DINOMEM_INSTRUCTIONS` constant | Importable `dinomem_openai_agents`: `function_tool` memory tools, `RunHooks`, example agent; owner gate explicit (`owner=False` = no corpus tools) | App must wire tools/hooks and derive ownership from auth; remote mode needs SSH from the app host |
-| Generic (unnamed shell agents) | `--instructions` file | `--skills-dir` | Explicit-only; you point at the surfaces |
-| ChatGPT (hosted product) | **None** — no local instruction file | **None** — no local workspace, shell, SSH, or skills | **Remote API/MCP only**: expose dinomem via an MCP server/API you build and host (not shipped here), or paste/export manually. There is no local ChatGPT adapter and docs must not imply one |
+| Harness | Native instruction surface | Native skills/tools surface | Limits declared | Evidence |
+|---|---|---|---|---|
+| OpenClaw | `AGENTS.md` + hooks/plugins | workspace skills | Full data plane; only path that installs Docker/TEI/cron/config | Live install |
+| Muse | `~/AGENTS.md` block | `~/workspace/custom-skills/` | Existing workspace only; no VM timers | Live install |
+| Claude Code | `CLAUDE.md` / `~/.claude/CLAUDE.md` | `.claude/skills/` / `~/.claude/skills/` | Auto-memory never written; no config patching | Installer-tested |
+| Codex (OpenAI) | `AGENTS.md` chain, `~/.codex/AGENTS.md` global | `.agents/skills/` repo, `~/.agents/skills/` personal (`~/.codex/skills/` also scanned) | AGENTS.md size cap; `config.toml` never patched | Installer-tested |
+| Cursor | `.cursor/rules/dinomem.mdc`, `alwaysApply: true` | `.cursor/skills/` | Agent chat only (not Tab/inline/Bugbot); `.cursorrules` not written | Installer-tested |
+| Hermes Agent | `AGENTS.md` in profile/working dir (`.hermes.md` wins if present) | `~/.hermes/skills/`; project `.agents/skills/` after `hermes skills trust` | Native memory/cron stay Hermes-owned; dinomem jobs stay host-side, one operator | Installer-tested |
+| OpenAI Agents SDK (Python) | None auto-loaded (library): `DINOMEM_INSTRUCTIONS` constant | Importable `dinomem_openai_agents`: `function_tool` memory tools, `RunHooks`, example agent; owner gate explicit (`owner=False` = no corpus tools) | App must wire tools/hooks and derive ownership from auth; remote mode needs SSH from the app host | Installer-tested |
+| Generic (unnamed shell agents) | `--instructions` file | `--skills-dir` | Explicit-only; you point at the surfaces | Installer-tested |
+| ChatGPT (hosted product) | **None** — no local instruction file | **None** — no local workspace, shell, SSH, or skills | **Remote API/MCP only**: expose dinomem via an MCP server/API you build and host (not shipped here), or paste/export manually | — |
 
 A harness with no shell, no instruction file, and no skills/tools surface
 can still read the core formats, but nothing is wired or promised beyond

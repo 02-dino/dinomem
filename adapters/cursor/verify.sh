@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dinomem Cursor adapter verifyer (first-class native adapter).
+# dinomem Cursor adapter verifyer.
 # Cursor project rules live in `.cursor/rules/*.mdc` with YAML frontmatter; `alwaysApply: true` puts the rule in every Agent chat. Cursor also discovers Agent Skills in `.cursor/skills/<name>/SKILL.md`.
 set -euo pipefail
 HARNESS_ID="cursor"

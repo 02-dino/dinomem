@@ -6,7 +6,7 @@
 2. **stdlib only** — scripts must not require pip installs unless absolutely necessary
 3. **Test install.sh** on a clean workspace before submitting — and the adapter tests (`test/*_adapter_test.sh`: muse, generic, claude-code, codex, cursor, hermes, openai-agents-sdk) if you touch dispatch or adapters
 4. **Update README** if you change any user-facing behavior
-5. **Harness-agnostic core, every harness first-class** — core formats/procedures/tools must not assume a harness; harness wiring belongs in `adapters/<harness>/` (see `docs/HARNESS.md`). No support tiers: a named harness gets a dedicated native adapter or an honest capability-matrix row explaining why it cannot (e.g. ChatGPT: remote API/MCP only). No quality regression on any existing path, OpenClaw no-flag install included
+5. **Harness-agnostic core** — core formats/procedures/tools must not assume a harness; harness wiring belongs in `adapters/<harness>/` (see `docs/HARNESS.md`). A supported harness gets a dedicated adapter, or a capability-matrix row stating its limits (e.g. ChatGPT: remote API/MCP only). No quality regression on any existing path, OpenClaw no-flag install included
 
 ## Placeholders
 
@@ -58,19 +58,7 @@ Use the GitHub issue template. Include:
 
 ## Writing a harness adapter
 
-dinomem core is harness-agnostic; adapters wire it into one harness.
 Read `docs/HARNESS.md` (core/adapter boundary, capability contract,
-capability matrix) and the checklist in `adapters/README.md` first. Start
-from `adapters/generic/` (neutral reference) or a named adapter (shared
-engine in `adapters/_shared/lib.sh`) and ship
-`install.sh` / `verify.sh` / `uninstall.sh` / `README.md` /
-`agents-block.md` / `schedules.md` / `skills/` with a temp-dir test in
-`test/`. Non-negotiables: idempotent, `--dry-run` writes nothing,
-marker-bounded backup-first instruction edits, never rewrite a
-`MEMORY.md` the adapter does not own, schedules documented for the
-workspace host (never ephemeral harness timers), no data-plane moves,
-no secret copying. Dispatch is explicit (`--harness <name>`);
-`--harness auto` only gains a harness with a reliable fingerprint and
-fail-closed ambiguity — generic is never auto-selected. Declare evidence
-honestly (live install vs installer-tested); never claim a local surface
-a hosted product does not have.
+capability matrix) and follow the checklist in `adapters/README.md`.
+Declare evidence as it stands (live install vs installer-tested); never
+claim a local surface a hosted product does not have.

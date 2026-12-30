@@ -1,6 +1,6 @@
 # dinomem — Architecture
 
-> Core pipeline is harness-agnostic (see `docs/HARNESS.md`); the transcript source and session mechanics below describe the OpenClaw lane, the original full-install target. Every other named harness (Muse, Claude Code, Codex, Cursor, Hermes, OpenAI Agents SDK) feeds the same core formats via its first-class native adapter + a transcript source.
+> Core pipeline is harness-agnostic (see `docs/HARNESS.md`); the transcript source and session mechanics below describe the OpenClaw lane (the full data-plane install). Muse, Claude Code, Codex, Cursor, Hermes, and the OpenAI Agents SDK feed the same core formats via their adapters + a transcript source.
 
 ## Memory Pipeline
 
@@ -124,7 +124,7 @@ See `references/openclaw-config-snippet.json5` for the full annotated reference.
 | `compaction.mode` | `safeguard` | Smart summarization before dropping context |
 | `compaction.truncateAfterCompaction` | `false` | Keep disabled — rotating session files resets `compactionCount`, breaking `session_reset.py`'s compaction threshold trigger |
 | `compaction.memoryFlush.enabled` | `true` | Guarded bare-daily-file writer for `startupContext` (prompt confines it to `memory/YYYY-MM-DD.md`, forbids `MEMORY.md`). See README. |
-| `agents.defaults.contextInjection` | `always` | Root files injected every turn, not skipped on continuation turns. Valid key is `contextInjection` (already the OpenClaw default); the invalid `workspaceBootstrap` key used by earlier versions crashed the gateway. |
+| `agents.defaults.contextInjection` | `always` | Root files injected every turn, not skipped on continuation turns. Valid key is `contextInjection` (also the OpenClaw default); the invalid `workspaceBootstrap` key crashes the gateway. |
 | `memorySearch.provider` | `openai-compatible` | Use local TEI server |
 | `memorySearch.remote.baseUrl` | `http://localhost:8080/v1` | TEI Docker endpoint |
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # dinomem — install script
 # Sets up the harness-agnostic Dino Agent Memory System. No --harness flag
-# installs the full data plane for OpenClaw (unchanged); every other named
-# harness has a first-class native adapter wiring an existing workspace
+# installs the full data plane for OpenClaw; every other named
+# harness has an adapter wiring an existing workspace
 # into it (see docs/HARNESS.md and adapters/README.md).
 # Idempotent: safe to run multiple times.
 #
@@ -72,10 +72,9 @@ set -euo pipefail
 
 # --- Harness dispatch -------------------------------------------------------
 # --harness openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto
-# No --harness flag = OpenClaw, exactly as before (backward compatible).
-# Every named harness is first-class: a dedicated native adapter under
-# adapters/<harness>/ (OpenClaw = the core installer below). `generic`
-# remains for unnamed shell-capable agents and is explicit-only.
+# No --harness flag = OpenClaw (full data-plane install below). Other
+# harnesses use their adapter under adapters/<harness>/; `generic` is for
+# unnamed shell-capable agents and is explicit-only.
 # --harness auto fingerprints all named harnesses and fails closed unless
 # exactly one is detected; auto NEVER selects generic (no reliable
 # fingerprint for a generic shell agent -- guessing would wire the wrong

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# claude-code_adapter_test.sh -- claude-code first-class adapter install/verify/
+# claude-code_adapter_test.sh -- claude-code adapter install/verify/
 # idempotency/uninstall, plus --harness dispatch and auto fingerprint.
 # Fully sandboxed in mktemp.
 set -u

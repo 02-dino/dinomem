@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dinomem Claude Code adapter uninstaller (first-class native adapter).
+# dinomem Claude Code adapter uninstaller.
 # Claude Code loads `CLAUDE.md` every session and discovers project skills in `.claude/skills/<name>/SKILL.md` (personal skills in `~/.claude/skills/`).
 set -euo pipefail
 HARNESS_ID="claude-code"

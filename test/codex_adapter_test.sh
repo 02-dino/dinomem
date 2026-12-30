@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# codex_adapter_test.sh -- codex first-class adapter install/verify/
+# codex_adapter_test.sh -- codex adapter install/verify/
 # idempotency/uninstall, plus --harness dispatch and auto fingerprint.
 # Fully sandboxed in mktemp.
 set -u

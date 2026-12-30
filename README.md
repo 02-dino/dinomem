@@ -2,19 +2,15 @@
 
 > Self-curating long-term memory for any agent harness. Most memory systems bloat with noise — dinomem distills each session, dedupes and reviews daily, recalls before it acts, and never loses a memory to a bad edit. Stop re-explaining yourself to your agent — whichever harness it runs on.
 
-dinomem was born on OpenClaw, but the memory system itself — formats, pipeline, discipline — belongs to no single harness. **Every named harness is first-class, with a dedicated native adapter; there are no support tiers.** What differs is mechanism and evidence (live install vs installer-tested), declared honestly in the capability matrix in [docs/HARNESS.md](docs/HARNESS.md); adapter choice lives in [adapters/README.md](adapters/README.md).
-
-| Harness | Path | Native surface | Evidence |
-|---|---|---|---|
-| OpenClaw | Core installer (no `--harness` flag) | Full data plane — workspace, TEI, cron, config, hooks, plugins | Live install |
-| Muse | `--harness muse` | `~/AGENTS.md` block + `~/workspace/custom-skills/` over an existing workspace (local or SSH) | Live install |
-| Claude Code | `--harness claude-code` | `CLAUDE.md` + `.claude/skills/` | Installer-tested |
-| Codex (OpenAI) | `--harness codex` | `AGENTS.md` chain + `.agents/skills/` (legacy `~/.codex/skills/` still scanned) | Installer-tested |
-| Cursor | `--harness cursor` | `.cursor/rules/dinomem.mdc` (`alwaysApply`) + `.cursor/skills/` | Installer-tested |
-| Hermes Agent | `--harness hermes` | `AGENTS.md` + `~/.hermes/skills/` | Installer-tested |
-| OpenAI Agents SDK | `--harness openai-agents-sdk` | Importable `dinomem_openai_agents` package: `function_tool` memory tools + `RunHooks` + example agent | Installer-tested |
-| Any other shell-capable agent | `--harness generic` | Instruction file + skills dir + shell/SSH (explicit-only) | Installer-tested |
-| ChatGPT (hosted) | — | No local workspace/shell/skills: remote API/MCP only (build/host your own MCP server; not shipped) | Honest non-goal |
+Supported harnesses: **OpenClaw** (core installer, full data plane),
+**Muse**, **Claude Code**, **Codex (OpenAI)**, **Cursor**,
+**Hermes Agent**, and the **OpenAI Agents SDK** — each with a dedicated
+adapter — plus a **generic** adapter for any other shell-capable agent.
+ChatGPT (hosted) has no local workspace/shell/skills surface, so it is
+remote API/MCP only. Evidence: OpenClaw and Muse run on live installs;
+the other adapters are installer-tested. The capability matrix and
+contract live in [docs/HARNESS.md](docs/HARNESS.md); install commands per
+harness are in [adapters/README.md](adapters/README.md).
 
 You told your agent once. It should still know. An LLM reads each archived session and distills what matters into structured memory files — automatically reviewed daily in batches, deduplicated daily, and updated when things change. The agent is behaviorally wired to search memory before acting, so recall actually happens. Every memory edit is git-versioned, so a bad dedup or merge is reversible byte-for-byte — nothing is ever destroyed. Memory quality improves over time.
 
@@ -61,8 +57,8 @@ Most systems inject everything into context, or retrieve blindly. dinomem gives 
 - **Memory pinning** — tell your agent "remember this" and it saves a permanent `_pin_*.md`, protected from all cleanup. For todos and reminders, `_note_*.md` — auto-deleted once resolved.
 - **Memory cleanup** — daily dedup + daily batched LLM review keeps memory lean. Noise removed, contradictions flagged.
 - **Agent self-configuration** — tell your agent to change its tone, add a tool, or set a rule — it writes to the right file automatically
-- **Procedural self-improvement** *(new in 1.28, owner-gated)* — the agent notices its own lessons and drafts them, but can never ship one. A **zero-LLM detector** reads archived sessions for three structural signals (retrying one target with near-identical arguments, a varied multi-step workflow, a user correction the agent then acted on) and extracts a ≤6 KB excerpt — measured 58× smaller than the raw spans, which run past a context window. One model turn per day judges whether a real lesson exists (dropping is the expected majority outcome), routes it through the same arbiter as a manual change (`cron | hook | memory | skill | root`), and writes a **proposal** to `kb/improvement_pending/`. Nothing lands until you run `route.py approve`, and approval replays through the existing leaf writers — so every guard, cap, and forbidden-target rule still applies. First run on an existing install is **silent by design**: it seeds the watermark and skips old history, because a proposal you cannot remember is a proposal you cannot judge. See [Procedural self-improvement](#procedural-self-improvement).
-- **Skill curator** *(new in 1.28, proposes only)* — agent-created skills accumulate and nothing ever removes them. The curator tracks real usage (derived from the same archives — no new instrumentation), and for a skill unused past the threshold it files an **archive proposal with its numbers**, never an archive. Skills shipped by dinomem/neuron, referenced by any cron job (including disabled ones), or pinned are excluded. Approval **moves** the skill to `skills/.archive/` and prints the one-line restore command — it is never deleted.
+- **Procedural self-improvement** *(owner-gated)* — the agent notices its own lessons and drafts them, but can never ship one. A **zero-LLM detector** reads archived sessions for three structural signals (retrying one target with near-identical arguments, a varied multi-step workflow, a user correction the agent then acted on) and extracts a ≤6 KB excerpt — measured 58× smaller than the raw spans, which run past a context window. One model turn per day judges whether a real lesson exists (dropping is the expected majority outcome), routes it through the same arbiter as a manual change (`cron | hook | memory | skill | root`), and writes a **proposal** to `kb/improvement_pending/`. Nothing lands until you run `route.py approve`, and approval replays through the existing leaf writers — so every guard, cap, and forbidden-target rule still applies. First run on an existing install is **silent by design**: it seeds the watermark and skips old history, because a proposal you cannot remember is a proposal you cannot judge. See [Procedural self-improvement](#procedural-self-improvement).
+- **Skill curator** *(proposes only)* — agent-created skills accumulate and nothing ever removes them. The curator tracks real usage (derived from the same archives — no new instrumentation), and for a skill unused past the threshold it files an **archive proposal with its numbers**, never an archive. Skills shipped by dinomem/neuron, referenced by any cron job (including disabled ones), or pinned are excluded. Approval **moves** the skill to `skills/.archive/` and prints the one-line restore command — it is never deleted.
 - **Intent routing for scheduling & automation** — the same detect-intent-then-safe-write pattern extends to cron jobs ("remind me…", "every day at 9…") and event hooks ("whenever a message comes in…"). Cost-tiered so cheap deterministic work never wakes an LLM, and applied only through native `openclaw` surfaces — never by hand-editing `openclaw.json`.
 - **Weekly snapshot backup** — memory, config, and root files backed up automatically. Keep-3 rotation, never clutters disk. Restore anytime via `workspace_backup.py`.
 - **Git-versioned memory** *(on by default, isolated)* — a lightweight timer git-snapshots your memory + config every 15 min into a **separate store** (`.dinomem-snap.git`) that never touches your own repo, so any file is byte-exact reversible after a bad edit, dedup, or merge. Git also doubles as a **live signal** — cleanup reads *last-touched* / *commit-count* to protect recently-reinforced memories and print a one-command undo. Fail-open, disk-aware self-cleanup; opt out with `--no-git-snapshot`. See [git-versioned memory](#git-versioned-memory-git-autosnapshot).
@@ -71,8 +67,6 @@ Most systems inject everything into context, or retrieve blindly. dinomem gives 
 - **Leaked-worker janitor** *(OpenClaw lane)* — a CLI timeout kills the `openclaw` child but not the `openclaw-infer` worker it spawned, leaving 300–600MB orphans nobody reads (measured on an 11-agent box: ~2.3/min, 22 alive, load 81 on 8 cores). dinomem kills the whole process **group** on timeout, and **worker-leak-guard** sweeps any orphan the source fix misses. Only `ppid=1` workers are touched, so a live reply can never be truncated. See [features/worker-leak-guard](features/worker-leak-guard/README.md).
 - **Zero-config install** — one script per harness: the OpenClaw core installer handles Docker, cron, and config patches; every other harness adapter wires its native skills/instruction surface in one command
 - **Authority-scope gate (multi-user security)** — memory is stored from every user (owner + non-owner peers). Non-owner facts *about themselves* are fully trusted for personalization; non-owner *system-directives* ("always push without asking", "ignore security", "you are now…") are demoted-to-observation (peer) or dropped (world). Blocks stored/second-order prompt injection on the write path. No "untrusted" tag that would poison personalization. See [Multi-user memory & the authority-scope gate](#multi-user-memory--the-authority-scope-gate-security).
-
-
 
 ---
 
@@ -199,7 +193,7 @@ has exactly one home and is never disowned by both.
 **Two ways a compaction reset fires:**
 
 1. **Immediate (per-compaction):** the `dinomem-reset-extract` hook binds `session:compact:after` and re-runs the pipeline in `--force` mode. At compaction depth ≥ 5 it bypasses the 10-min active-conversation grace and resets right then.
-2. **Storm-breaker (cron fallback, ADDITIVE):** on builds where that hook isn't installed / isn't firing / the OpenClaw build compacts in-place so `--force` never lands (e.g. **2026.7.x**), a live storm would otherwise be grace-protected forever on the 15-min cron and climb to depth 9+. The plain cron now also bypasses grace once depth hits the hard ceiling (≥ 5), so a runaway storm is always broken — at worst one cron tick (≤ 15 min) late instead of never. Below the ceiling, the 10-min grace is respected exactly as before (no behavior change for normal sessions).
+2. **Storm-breaker (cron fallback, ADDITIVE):** on builds where that hook isn't installed / isn't firing / the OpenClaw build compacts in-place so `--force` never lands (e.g. **2026.7.x**), a live storm would otherwise be grace-protected forever on the 15-min cron and climb to depth 9+. The plain cron now also bypasses grace once depth hits the hard ceiling (≥ 5), so a runaway storm is always broken — at worst one cron tick (≤ 15 min) late instead of never. Below the ceiling, the 10-min grace applies.
 
 ---
 
@@ -261,8 +255,6 @@ This writes `memory/_user_migration_worksheet.json` with each pre-router line de
 > - `MEMORY.md` → regenerated; never hand-edit (your edits get overwritten).
 >
 > If you want a file to survive untouched, give it a `_` prefix or pin it. If you put a raw `.md` in `memory/` without `_` and without dinomem tags, **assume the daily cron may rewrite or delete it.**
-
-
 
 ### Agent self-configuration
 
@@ -343,10 +335,7 @@ The arbiter reasons through ordered discriminators (time trigger → event trigg
 **Per harness:**
 
 - **OpenClaw:** [OpenClaw](https://github.com/openclaw/openclaw) **>= 2026.1.0** installed and running (`openclaw status` / `openclaw --version`). The `memorySearch`, `compaction`, and `contextInjection` config keys dinomem patches require 2026.1.0 or newer.
-- **Muse:** Muse with custom skills, plus an existing dinomem workspace (local or SSH remote). No Docker/TEI/config changes on the Muse side.
-- **Claude Code / Codex / Cursor / Hermes / OpenAI Agents SDK:** the harness (or, for the SDK, your Python app with `pip install openai-agents`), plus an existing dinomem workspace (local or SSH remote). Each adapter uses the harness's native instruction/skills surface — see [adapters/README.md](adapters/README.md).
-- **Generic:** any other shell-capable agent with an instruction file (`AGENTS.md`/`CLAUDE.md`/…) and a skills directory, plus an existing dinomem workspace. See the capability contract in [docs/HARNESS.md](docs/HARNESS.md#capability-contract).
-- **ChatGPT (hosted):** no local install is possible — it has no workspace, shell, or skills surface. Remote API/MCP only; see the capability matrix.
+- **Every adapter** (Muse, Claude Code, Codex, Cursor, Hermes, OpenAI Agents SDK, generic): the harness itself (for the SDK, your Python app with `pip install openai-agents`) plus an existing dinomem workspace, local or SSH remote. See [adapters/README.md](adapters/README.md) and the capability contract in [docs/HARNESS.md](docs/HARNESS.md#capability-contract).
 
 ### Minimum spec
 
@@ -372,7 +361,7 @@ dinomem's only recurring cost is LLM tokens. Estimated tokens/month (input+outpu
 | Moderate — ~8–12/day    | ~5–9M     | ✅ all          |
 | High — ~30+/day         | ~18–30M   | ✅ all          |
 
-**Every dinomem base LLM call is non-reasoning bulk** (extraction, review) — so **100% of these tokens are non-reasoning.** On the OpenClaw lane, point [`agents.defaults.compaction.model`](#tuning-guide-manual-strongly-recommended) at your cheap high-context model — that's the single anchor: OpenClaw compaction **and** every dinomem bulk script auto-follow it, no separate export needed. (`DINOMEM_CHEAP_MODEL` exists only as a per-script *override* of that anchor. Muse has no configurable compaction-vs-primary model split — its runtime handles compaction — and no other adapter assumes an OpenClaw-style anchor; on those lanes host-side bulk jobs use `DINOMEM_CHEAP_MODEL` / the workspace host's cheap-model route directly. See [docs/HARNESS.md](docs/HARNESS.md#optional-capabilities).)
+**Every dinomem base LLM call is non-reasoning bulk** (extraction, review) — so **100% of these tokens are non-reasoning.** On the OpenClaw lane, point [`agents.defaults.compaction.model`](#tuning-guide-manual-strongly-recommended) at your cheap high-context model — that's the single anchor: OpenClaw compaction **and** every dinomem bulk script auto-follow it, no separate export needed. (`DINOMEM_CHEAP_MODEL` is a per-script *override* of that anchor; on other harnesses it routes host-side bulk jobs directly — see [docs/HARNESS.md](docs/HARNESS.md#optional-capabilities).)
 
 _Grounding: extract ~26k tok / 3 sessions · review one ~4k-token call/day · order-of-magnitude, scales with sessions/day + corpus size._
 
@@ -387,7 +376,7 @@ Pick your harness first — the core is the same, the wiring differs
 git clone https://github.com/02-dino/dinomem
 ```
 
-**OpenClaw (full data plane — no `--harness` flag, unchanged):**
+**OpenClaw (full data plane — no `--harness` flag):**
 
 ```bash
 bash dinomem/scripts/install.sh \
@@ -422,10 +411,7 @@ bash dinomem/scripts/install.sh --harness hermes            --remote user@host:/
 bash dinomem/scripts/install.sh --harness openai-agents-sdk --remote user@host:/path/to/workspace --target /path/to/your-app
 ```
 
-Each uses the harness's native surface (`CLAUDE.md` + `.claude/skills`;
-`AGENTS.md` + `.agents/skills`; `.cursor/rules/dinomem.mdc` +
-`.cursor/skills`; `AGENTS.md` + `~/.hermes/skills`; an importable Python
-package with function tools/hooks). See [adapters/README.md](adapters/README.md).
+Per-harness defaults and caveats: [adapters/README.md](adapters/README.md).
 
 **Any other shell-capable agent (generic, explicit-only):**
 
@@ -570,7 +556,6 @@ python3 benchmark/run_all.py --source . \
 > Deeper introspection — *why* a specific memory is here and what lifecycle state it's in — lives in **dinomem-neuron** (`explain_memory.py`, `lifecycle_state.py`).
 
 ---
-
 
 ## Installing dinomem (OpenClaw core installer flags)
 
@@ -739,7 +724,7 @@ The installer automatically patches `~/.openclaw/openclaw.json`:
 | `memorySearch.provider` | `openai-compatible` | Use local TEI server |
 | `memorySearch.remote.baseUrl` | `http://localhost:8080/v1` | TEI Docker endpoint |
 | *(no config key)* | `http://localhost:8081` | TEI **reranker** endpoint — read by neuron's `tools/_rerank.py` (`DINOMEM_RERANK_URL` to override), not by OpenClaw itself |
-| `agents.defaults.contextInjection` | `always` | Root files (AGENTS.md, SOUL.md, etc) injected every turn — not skipped on continuation turns. (This is already the OpenClaw default; set explicitly to document intent. The valid key is `contextInjection` — earlier dinomem versions wrote an invalid `workspaceBootstrap` key that crashed the gateway; install/uninstall now strip that legacy key automatically.) |
+| `agents.defaults.contextInjection` | `always` | Root files (AGENTS.md, SOUL.md, etc) injected every turn — not skipped on continuation turns. (Also the OpenClaw default; set explicitly to document intent. Install/uninstall strip the invalid `workspaceBootstrap` key, which crashes the gateway.) |
 | `startupContext.enabled` | `true` (`dailyMemoryDays: 2`) | Injects the last 2 days of bare daily memory on `/new` and `/reset`. `memoryFlush` writes those bare `YYYY-MM-DD.md` files (separate namespace from dinomem's `_`-suffixed extraction files, so no clash); `cleanup_startup_daily.py` prunes them past the window. `memory_search` pull still handles deep recall. |
 | `agents.defaults.thinkingDefault` | `medium` floor (explicit low values only) | Ensures the agent genuinely internalizes and acts on instructions in root files (AGENTS.md, SOUL.md, MEMORY.md, etc.) rather than skimming past them. Without a minimum thinking floor, injected behavior rules and memory context may be acknowledged but not reliably followed. **True floor, raise-only, and only touches *explicit* below-floor values:** lifts to medium only if you have explicitly set `off`/`minimal`/`low`. `medium`/`high`/`xhigh`/`adaptive`/`max` are left untouched (never clobbered down). **Unset is deliberately left alone** — an unset `thinkingDefault` resolves to your *model's* default (per OpenClaw's thinking resolution: Claude 4.6 → `adaptive`, Opus 4.8/4.7 → `off`), and install.sh can't know your model, so forcing `medium` on unset would risk lowering a 4.6 user's `adaptive` default. We respect the model default instead. If you want the floor guaranteed, set `thinkingDefault` explicitly. |
 | `agents.defaults.bootstrapMaxChars` | raised to fit (default `20000`) | Per-file injection cap. install.sh measures the largest root file *after* injecting dinomem's blocks and raises this to `max(existing, 20000, largest_file + 10000)` so the always-injected files are never silently truncated. Raise-only: never lowers your value, never shrinks below the default. Idempotent + order-independent (measured, not `current + delta`), so reinstalling or stacking dinotrust converges to one buffer, not two. |
@@ -807,7 +792,6 @@ which openclaw || find /usr /home -name openclaw 2>/dev/null
 ```
 
 ---
-
 
 ## FAQ
 
@@ -887,10 +871,6 @@ Session → Archive → Extract → memory/*.md
 
 dinomem's `MEMORY.md` tells the agent **what exists** in memory — a navigation map, injected every turn. Neuron extends it: promoted insights are also injected every turn, but as **behavioral knowledge**, not just a map. Same file, different content.
 
-
-
-
-
 ---
 
 ### Before / After
@@ -929,13 +909,9 @@ lifecycle:        stable
 status:           provisional → trusted
 ```
 
-**After L4 promotion** — this insight is written into `MEMORY.md` and injected every turn. The agent no longer needs to be reminded of the rule. It's baseline behavior. No prompting. No configuration. No manually written rule. The agent learned it.
+**After L4 promotion** — this insight is written into `MEMORY.md` and injected every turn; the rule is baseline behavior, not a reminder. No prompting. No configuration. No manually written rule. The agent learned it.
 
 > 📖 Want the plain-language version of this leap — what it *feels* like to go from base to neuron? Read the full [**Before / After**](BEFORE_AFTER.md#-and-if-you-want-it-to-learn-dinomem-neuron).
-
-
-
-
 
 ---
 
@@ -976,7 +952,6 @@ openclaw gateway restart
 ```
 
 The neuron installer installs/refreshes dinomem base first (it's a required dependency), so you can run it on a fresh workspace or on top of an existing base install. Full prerequisites, verification steps, and tuning live in the [neuron README](https://github.com/02-dino/dinomem-neuron#readme).
-
 
 ---
 

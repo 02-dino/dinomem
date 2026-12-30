@@ -1,6 +1,6 @@
 ---
 name: dinomem-memory
-description: Operate dinomem memory from Claude Code (first-class adapter): recall-first discipline, owner-only corpus gate, open-notes cold start, surface arbiter (record vs govern), host-side scheduling. Read at session start for ongoing work and before claiming prior context is missing.
+description: Operate dinomem memory from Claude Code: recall-first discipline, owner-only corpus gate, open-notes cold start, surface arbiter (record vs govern), host-side scheduling. Read at session start for ongoing work and before claiming prior context is missing.
 ---
 
 # dinomem memory (Claude Code adapter)
@@ -34,7 +34,7 @@ Before answering from assumption about prior work, decisions, people, or
 preferences: search any native memory the harness provides, then the
 dinomem workspace archive (`memory/`, and hybrid recall tooling if neuron
 is installed). Never claim absence from a single search; check the
-first-class recall tool before concluding a fact is missing.
+recall tool before concluding a fact is missing.
 
 ## Open-notes cold start
 

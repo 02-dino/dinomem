@@ -1,6 +1,6 @@
 # 🦕 dinomem — Before / After
 
-> What actually changes for you the day you install it — on OpenClaw, Muse, or any shell-capable harness via the generic adapter. No feature list — just the lived experience, before and after. (The measurements below are unchanged; only the framing widened when dinomem went harness-agnostic.)
+> What actually changes for you the day you install it — on OpenClaw, Muse, Claude Code, Codex, Cursor, Hermes, the OpenAI Agents SDK, or any shell-capable harness via the generic adapter. No feature list — just the lived experience, before and after.
 
 dinomem is a lot of moving parts (extraction, dedup, daily review, git-versioned store, self-configuration). But you don't feel *parts*. You feel one thing: **you stop re-explaining yourself to your agent.**
 
