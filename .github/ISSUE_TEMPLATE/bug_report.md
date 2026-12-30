@@ -21,7 +21,7 @@ paste relevant log output here
 
 **Environment**
 - OS: [e.g. Ubuntu 22.04]
-- Harness + version: [OpenClaw: run `openclaw --version`; Muse; or generic-adapter target] and `--harness` path used
+- Harness + version: [OpenClaw: run `openclaw --version`; Muse; Claude Code; Codex; Cursor; Hermes; OpenAI Agents SDK; or generic-adapter target] and `--harness` path used
 - Python version: [run `python3 --version`]
 - Docker version: [run `docker --version`]
 - Install flags used: [e.g. `--no-docker`]

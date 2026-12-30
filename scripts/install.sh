@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # dinomem — install script
 # Sets up the harness-agnostic Dino Agent Memory System. No --harness flag
-# installs the full data plane for OpenClaw (Tier 1, unchanged);
-# --harness muse|generic wire an existing workspace into that harness
-# (see docs/HARNESS.md and adapters/README.md).
+# installs the full data plane for OpenClaw (unchanged); every other named
+# harness has a first-class native adapter wiring an existing workspace
+# into it (see docs/HARNESS.md and adapters/README.md).
 # Idempotent: safe to run multiple times.
 #
 # Usage:
@@ -70,12 +70,16 @@
 #                     reports would-create vs already-present.
 set -euo pipefail
 
-# --- Harness dispatch (--harness openclaw|muse|generic|auto) -----------------
+# --- Harness dispatch -------------------------------------------------------
+# --harness openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto
 # No --harness flag = OpenClaw, exactly as before (backward compatible).
-# --harness muse|generic delegate to adapters/<harness>/install.sh.
-# --harness auto detects OpenClaw vs Muse and fails closed when both or
-# neither are present; auto NEVER selects generic (no reliable fingerprint
-# for a generic shell agent -- generic is explicit-only).
+# Every named harness is first-class: a dedicated native adapter under
+# adapters/<harness>/ (OpenClaw = the core installer below). `generic`
+# remains for unnamed shell-capable agents and is explicit-only.
+# --harness auto fingerprints all named harnesses and fails closed unless
+# exactly one is detected; auto NEVER selects generic (no reliable
+# fingerprint for a generic shell agent -- guessing would wire the wrong
+# instruction file).
 _HARNESS=""; _ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -87,41 +91,46 @@ done
 if [ -n "$_HARNESS" ]; then
   _REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   if [ "$_HARNESS" = auto ]; then
-    _HAS_OPENCLAW=0; _HAS_MUSE=0
-    if command -v openclaw >/dev/null 2>&1 || [ -n "${OPENCLAW_WORKSPACE:-}" ] || [ -d "$HOME/.openclaw" ]; then _HAS_OPENCLAW=1; fi
-    if [ -n "${MUSE_HOME:-}" ] || [ -d "$HOME/workspace/custom-skills" ]; then _HAS_MUSE=1; fi
-    if [ "$_HAS_OPENCLAW" = 1 ] && [ "$_HAS_MUSE" = 0 ]; then _HARNESS=openclaw
-    elif [ "$_HAS_MUSE" = 1 ] && [ "$_HAS_OPENCLAW" = 0 ]; then _HARNESS=muse
+    _DETECTED=""
+    _detect() { _DETECTED="$_DETECTED $1"; }
+    if command -v openclaw >/dev/null 2>&1 || [ -n "${OPENCLAW_WORKSPACE:-}" ] || [ -d "$HOME/.openclaw" ]; then _detect openclaw; fi
+    if [ -n "${MUSE_HOME:-}" ] || [ -d "$HOME/workspace/custom-skills" ]; then _detect muse; fi
+    if command -v claude >/dev/null 2>&1 || [ -d "$PWD/.claude" ] || [ -d "$HOME/.claude" ]; then _detect claude-code; fi
+    if command -v codex >/dev/null 2>&1 || [ -d "$PWD/.codex" ] || [ -d "$HOME/.codex" ]; then _detect codex; fi
+    if command -v cursor >/dev/null 2>&1 || [ -d "$PWD/.cursor" ] || [ -d "$HOME/.cursor" ]; then _detect cursor; fi
+    if command -v hermes >/dev/null 2>&1 || [ -n "${HERMES_HOME:-}" ] || [ -d "$HOME/.hermes" ] || [ -f "$PWD/.hermes.md" ]; then _detect hermes; fi
+    if [ -d "$PWD/dinomem_openai_agents" ] || grep -qs "openai-agents" "$PWD/pyproject.toml" "$PWD/requirements.txt" 2>/dev/null; then _detect openai-agents-sdk; fi
+    # shellcheck disable=SC2086
+    set -- $_DETECTED
+    if [ "$#" -eq 1 ]; then
+      _HARNESS="$1"
+      echo "auto-detected harness: $_HARNESS" >&2
     else
-      echo "cannot auto-detect harness (openclaw=$_HAS_OPENCLAW muse=$_HAS_MUSE); pass --harness openclaw, --harness muse, or --harness generic explicitly (auto never selects generic)" >&2
+      echo "cannot auto-detect harness (detected:${_DETECTED:- none}); pass --harness openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic explicitly (auto never selects generic)" >&2
       exit 2
     fi
+    set -- "${_ARGS[@]}"
   fi
   case "$_HARNESS" in
     openclaw) : ;;  # fall through to the OpenClaw installer below
-    muse)
+    muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic)
       _FWD=(); _i=0
       while [ "$_i" -lt "${#_ARGS[@]}" ]; do
         case "${_ARGS[$_i]}" in
-          --workspace|--remote|--muse-home) _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); _i=$((_i+2)) ;;
+          --workspace|--remote) _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); _i=$((_i+2)) ;;
+          --target|--skills-dir|--instructions)
+            if [ "$_HARNESS" = muse ]; then echo "note: ignoring flag for muse adapter: ${_ARGS[$_i]}" >&2; else _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); fi
+            _i=$((_i+2)) ;;
+          --muse-home)
+            if [ "$_HARNESS" = muse ]; then _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); else echo "note: ignoring flag for $_HARNESS adapter: ${_ARGS[$_i]}" >&2; fi
+            _i=$((_i+2)) ;;
           --dry-run|--force) _FWD+=("${_ARGS[$_i]}"); _i=$((_i+1)) ;;
-          *) echo "note: ignoring OpenClaw-only flag for Muse adapter: ${_ARGS[$_i]}" >&2; _i=$((_i+1)) ;;
+          *) echo "note: ignoring OpenClaw-only flag for $_HARNESS adapter: ${_ARGS[$_i]}" >&2; _i=$((_i+1)) ;;
         esac
       done
-      exec bash "$_REPO_DIR/adapters/muse/install.sh" "${_FWD[@]}"
+      exec bash "$_REPO_DIR/adapters/$_HARNESS/install.sh" "${_FWD[@]}"
       ;;
-    generic)
-      _FWD=(); _i=0
-      while [ "$_i" -lt "${#_ARGS[@]}" ]; do
-        case "${_ARGS[$_i]}" in
-          --workspace|--remote|--target|--skills-dir|--instructions) _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); _i=$((_i+2)) ;;
-          --dry-run|--force) _FWD+=("${_ARGS[$_i]}"); _i=$((_i+1)) ;;
-          *) echo "note: ignoring OpenClaw-only flag for generic adapter: ${_ARGS[$_i]}" >&2; _i=$((_i+1)) ;;
-        esac
-      done
-      exec bash "$_REPO_DIR/adapters/generic/install.sh" "${_FWD[@]}"
-      ;;
-    *) echo "invalid --harness '$_HARNESS' (want openclaw|muse|generic|auto)" >&2; exit 2 ;;
+    *) echo "invalid --harness '$_HARNESS' (want openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto)" >&2; exit 2 ;;
   esac
 fi
 set -- "${_ARGS[@]}"

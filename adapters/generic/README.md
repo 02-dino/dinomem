@@ -1,12 +1,13 @@
-# dinomem on any shell-capable harness (generic adapter, Tier 2)
+# dinomem on any shell-capable harness (generic adapter)
 
 The generic adapter wires dinomem into an agent harness that has three
 things: a shell (local or SSH to the workspace host), an always-loaded
 instruction file (`AGENTS.md`, `CLAUDE.md`, or equivalent), and a skills
-directory of `SKILL.md` files. That covers Claude Code, Codex, Hermes,
-Cursor-class agents, and similar tools **via this one adapter — they are
-not individually certified**. See [docs/HARNESS.md](../../docs/HARNESS.md)
-for the tier definitions and capability contract.
+directory of `SKILL.md` files. Named harnesses (Claude Code, Codex,
+Cursor, Hermes, OpenAI Agents SDK, Muse, OpenClaw) each have a dedicated
+native adapter — prefer those; generic is for unnamed shell-capable
+agents. See [docs/HARNESS.md](../../docs/HARNESS.md) for the capability
+matrix and contract.
 
 It installs neutral wrapper skills, a config, and a marker-bounded
 instruction block that operate an **existing** dinomem workspace — local,
@@ -93,6 +94,7 @@ rewrite — if your harness owns one, it stays yours; the installer even
 refuses `--instructions MEMORY.md`. No cron creation, and never a
 schedule on an ephemeral harness timer. Bulk extraction/review stays on
 the workspace host; this adapter is the operator surface, not a second
-data plane. Per-product certification is out of scope for Tier 2: if a
-harness needs dedicated wiring, it graduates via its own adapter (see
-[adapters/README.md](../README.md)).
+data plane. If a harness needs dedicated wiring, it gets its own native
+adapter (see [adapters/README.md](../README.md)) — that is how Claude
+Code, Codex, Cursor, Hermes, and the OpenAI Agents SDK adapters came to
+exist.

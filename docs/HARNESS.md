@@ -1,11 +1,15 @@
 # dinomem harness spec — core vs adapter
 
 dinomem is a **harness-agnostic** agent memory system. It was born on
-OpenClaw and OpenClaw remains a first-class, fully tested target, but the
-memory system itself — formats, pipeline, discipline — does not belong to
-any one agent harness. This document is the contract that keeps it that
-way: what is **core**, what an **adapter** may wire, what a harness must
-provide, and how support tiers are earned.
+OpenClaw, but the memory system itself — formats, pipeline, discipline —
+does not belong to any one agent harness. **Every named harness is
+first-class**: OpenClaw, Muse, Claude Code, Codex (OpenAI), Cursor,
+Hermes Agent, and the OpenAI Agents SDK each have a dedicated native
+adapter; unnamed shell-capable agents use the generic adapter. There are
+no support tiers — what differs is mechanism and evidence, declared
+honestly per harness below. This document is the contract that keeps it
+that way: what is **core**, what an **adapter** may wire, and what a
+harness must provide.
 
 ## Core vs adapter boundary
 
@@ -52,7 +56,7 @@ A harness is dinomem-capable to the degree it provides:
 | Host scheduler | crontab / systemd timer **on the workspace host** | Never ephemeral harness/VM timers — a schedule that dies with the session silently stops upkeep |
 | Native memory search | Harness memory search/get for its curated layer, if any | Complements, never replaces, archive recall; two writers never share one `MEMORY.md` |
 | Lifecycle hooks | Bootstrap / open-notes / recall-gate equivalents, if any | Missing hooks degrade to instruction-file rules (cold-start, recall-first) |
-| Config rules | A safe way to change harness config, if the adapter must | Prefer not touching harness config at all (Muse/generic do not) |
+| Config rules | A safe way to change harness config, if the adapter must | Prefer not touching harness config at all (no adapter does) |
 | Owner / non-owner lanes | A way to tell owner sessions from peer/public ones | Corpus is owner-only; non-owner lanes get generic categories and scoped peer memory only |
 
 ### Optional capabilities
@@ -65,9 +69,10 @@ context compaction vs the primary model):
 
 | Harness | Support |
 |---|---|
-| OpenClaw (Tier 1) | Configurable: `agents.defaults.compaction.model` is the anchor — OpenClaw compaction and every dinomem bulk script auto-follow it; `DINOMEM_CHEAP_MODEL` is a per-script override |
-| Muse (Tier 1) | **Not configurable.** Muse has no user/agent-configurable compaction-vs-primary model split; the runtime handles compaction. There is no compaction anchor to set, and docs must not imply one. Bulk extraction/review jobs route to the workspace host's cheap model (`DINOMEM_CHEAP_MODEL` / host route) instead |
-| Generic (Tier 2) | Depends on the harness. The adapter/user declares whether a compaction-model knob exists; if it does not, bulk jobs route to the workspace-host cheap model as on Muse |
+| OpenClaw | Configurable: `agents.defaults.compaction.model` is the anchor — OpenClaw compaction and every dinomem bulk script auto-follow it; `DINOMEM_CHEAP_MODEL` is a per-script override |
+| Muse | **Not configurable.** Muse has no user/agent-configurable compaction-vs-primary model split; the runtime handles compaction. There is no compaction anchor to set, and docs must not imply one. Bulk jobs route to the workspace host's cheap model instead |
+| Claude Code / Codex / Cursor / Hermes / OpenAI Agents SDK | No OpenClaw-style compaction anchor is assumed or set by the adapter. Whatever compaction the harness does internally is harness-managed; dinomem bulk jobs route to the workspace host's cheap model (`DINOMEM_CHEAP_MODEL` / host route) |
+| Generic | Depends on the harness; declare it in your setup notes. If no knob exists, bulk jobs route to the workspace-host cheap model as above |
 
 The same declare-don't-imply rule applies to other optional knobs
 (native hooks, recall-gate enforcement, session-reset triggers): if the
@@ -101,7 +106,7 @@ Rules every adapter obeys:
   timestamped backup before any write. If the file is not script-writable,
   the block is saved as `agents-block.pending.md` for the agent/user.
 - **Never rewrite `MEMORY.md`** unless that harness's dinomem install owns
-  it (OpenClaw core install does; Muse and generic adapters never do).
+  it (OpenClaw core install does; every other adapter never does).
   Install records its hash so verify can report drift without writing.
 - **`--dry-run` writes nothing** — no files, no crons, no config.
 - **No data-plane moves.** No Docker/TEI install, no archive copy, no
@@ -115,30 +120,49 @@ Rules every adapter obeys:
 
 ## Detection and dispatch
 
-`scripts/install.sh --harness openclaw|muse|generic|auto`:
+`scripts/install.sh --harness openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto`:
 
 - **No flag = OpenClaw**, exactly as before (backward compatible).
-- `openclaw` / `muse` / `generic` select that path explicitly.
-- `auto` detects OpenClaw vs Muse signals and **fails closed** when both
-  or neither are present. **`auto` never selects `generic`** — a generic
-  shell agent has no reliable fingerprint, and guessing would wire the
-  wrong instruction file. Generic is explicit-only.
+- Each named harness selects its dedicated adapter explicitly.
+- `auto` fingerprints every named harness (CLI on PATH, harness home/
+  project markers such as `.claude/`, `.codex/`, `.cursor/`, `.hermes/`,
+  `dinomem_openai_agents/` or an `openai-agents` dependency) and selects
+  only when **exactly one** is detected. Ambiguity or none **fails
+  closed** with the detected list. **`auto` never selects `generic`** — a
+  generic shell agent has no reliable fingerprint, and guessing would wire
+  the wrong instruction file. Generic is explicit-only.
 
-## Support tiers
+## Capability matrix (no tiers)
 
-| Tier | Meaning | Members |
-|---|---|---|
-| **Tier 1 — tested** | Dedicated adapter (or core installer), temp-dir tests in CI, mechanism mapping documented, exercised on a real install | **OpenClaw** (core installer), **Muse** (`adapters/muse/`) |
-| **Tier 2 — generic** | `adapters/generic/` against the capability contract: instruction file + skills dir + shell/SSH. Works with Claude Code, Codex, Hermes, Cursor-class and similar shell-capable agents **via the generic adapter — not individually certified** per product | Any harness meeting the contract |
-| **Tier 3 — spec-only** | This document only; no adapter code. A harness with no shell, no instruction file, or no skills surface can still read the formats, but nothing is wired or promised | Everything else |
+Every named harness is first-class: dedicated adapter, identical flags
+and safety behavior, temp-dir tests. Evidence differs and is declared:
+OpenClaw and Muse are exercised on live installs; Claude Code, Codex,
+Cursor, Hermes, and the OpenAI Agents SDK adapters are installer-tested
+(temp-dir install/verify/idempotency/uninstall/dispatch against each
+harness's documented native surfaces) and not yet live-certified on every
+product version. Installer-tested is not a lesser tier — it is an honest
+statement of what has been exercised; live reports upgrade the evidence,
+not the support.
 
-Tier promotion requires: an `adapters/<harness>/` implementation of the
-interface above, temp-dir tests passing, a README with the mechanism
-mapping and honest non-goals, and a real install exercised end to end.
-Demotion is equally possible if a harness removes a capability.
+| Harness | Native instruction surface | Native skills/tools surface | Limits declared |
+|---|---|---|---|
+| OpenClaw | `AGENTS.md` + hooks/plugins | workspace skills | Full data plane; only path that installs Docker/TEI/cron/config |
+| Muse | `~/AGENTS.md` block | `~/workspace/custom-skills/` | Existing workspace only; no VM timers |
+| Claude Code | `CLAUDE.md` / `~/.claude/CLAUDE.md` | `.claude/skills/` / `~/.claude/skills/` | Auto-memory never written; no config patching |
+| Codex (OpenAI) | `AGENTS.md` chain, `~/.codex/AGENTS.md` global | `.agents/skills/` repo, `~/.agents/skills/` personal; legacy `~/.codex/skills/` deprecated but still scanned | AGENTS.md size cap; `config.toml` never patched |
+| Cursor | `.cursor/rules/dinomem.mdc`, `alwaysApply: true` | `.cursor/skills/` | Agent chat only (not Tab/inline/Bugbot); legacy `.cursorrules` not written |
+| Hermes Agent | `AGENTS.md` in profile/working dir (`.hermes.md` wins if present) | `~/.hermes/skills/`; project `.agents/skills/` after `hermes skills trust` | Native memory/cron stay Hermes-owned; dinomem jobs stay host-side, one operator |
+| OpenAI Agents SDK (Python) | None auto-loaded (library): `DINOMEM_INSTRUCTIONS` constant | Importable `dinomem_openai_agents`: `function_tool` memory tools, `RunHooks`, example agent; owner gate explicit (`owner=False` = no corpus tools) | App must wire tools/hooks and derive ownership from auth; remote mode needs SSH from the app host |
+| Generic (unnamed shell agents) | `--instructions` file | `--skills-dir` | Explicit-only; you point at the surfaces |
+| ChatGPT (hosted product) | **None** — no local instruction file | **None** — no local workspace, shell, SSH, or skills | **Remote API/MCP only**: expose dinomem via an MCP server/API you build and host (not shipped here), or paste/export manually. There is no local ChatGPT adapter and docs must not imply one |
+
+A harness with no shell, no instruction file, and no skills/tools surface
+can still read the core formats, but nothing is wired or promised beyond
+this spec.
 
 ## Writing a new adapter
 
 See [adapters/README.md](../adapters/README.md) for the checklist. Start
-from `adapters/generic/` — it is the neutral reference implementation —
+from `adapters/generic/` (neutral reference) or a named adapter
+(shared engine in `adapters/_shared/lib.sh`) —
 and keep every harness-specific assumption inside your adapter directory.

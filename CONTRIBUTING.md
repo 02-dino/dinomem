@@ -4,9 +4,9 @@
 
 1. **No hardcoded paths** — use placeholders (see table below), never `workspace-analyst`, `agent:analyst`, `/home/linuxbrew/...`
 2. **stdlib only** — scripts must not require pip installs unless absolutely necessary
-3. **Test install.sh** on a clean workspace before submitting — and the adapter tests (`test/muse_adapter_test.sh`, `test/generic_adapter_test.sh`) if you touch dispatch or adapters
+3. **Test install.sh** on a clean workspace before submitting — and the adapter tests (`test/*_adapter_test.sh`: muse, generic, claude-code, codex, cursor, hermes, openai-agents-sdk) if you touch dispatch or adapters
 4. **Update README** if you change any user-facing behavior
-5. **Harness-agnostic core** — core formats/procedures/tools must not assume a harness; harness wiring belongs in `adapters/<harness>/` (see `docs/HARNESS.md`). No quality regression on the OpenClaw or Muse paths
+5. **Harness-agnostic core, every harness first-class** — core formats/procedures/tools must not assume a harness; harness wiring belongs in `adapters/<harness>/` (see `docs/HARNESS.md`). No support tiers: a named harness gets a dedicated native adapter or an honest capability-matrix row explaining why it cannot (e.g. ChatGPT: remote API/MCP only). No quality regression on any existing path, OpenClaw no-flag install included
 
 ## Placeholders
 
@@ -53,15 +53,16 @@ grep -r "PLACEHOLDER" /tmp/test-dinomem/
 
 Use the GitHub issue template. Include:
 - OS and version
-- Harness + version (e.g. OpenClaw `openclaw --version`, Muse, or generic-adapter target) and which `--harness` path you installed with
+- Harness + version (OpenClaw `openclaw --version`, Muse, Claude Code, Codex, Cursor, Hermes, OpenAI Agents SDK, or generic-adapter target) and which `--harness` path you installed with
 - Relevant log output from `<workspace>/logs/`
 
 ## Writing a harness adapter
 
 dinomem core is harness-agnostic; adapters wire it into one harness.
 Read `docs/HARNESS.md` (core/adapter boundary, capability contract,
-tiers) and the checklist in `adapters/README.md` first. Start from
-`adapters/generic/` — the neutral reference implementation — and ship
+capability matrix) and the checklist in `adapters/README.md` first. Start
+from `adapters/generic/` (neutral reference) or a named adapter (shared
+engine in `adapters/_shared/lib.sh`) and ship
 `install.sh` / `verify.sh` / `uninstall.sh` / `README.md` /
 `agents-block.md` / `schedules.md` / `skills/` with a temp-dir test in
 `test/`. Non-negotiables: idempotent, `--dry-run` writes nothing,
@@ -70,4 +71,6 @@ marker-bounded backup-first instruction edits, never rewrite a
 workspace host (never ephemeral harness timers), no data-plane moves,
 no secret copying. Dispatch is explicit (`--harness <name>`);
 `--harness auto` only gains a harness with a reliable fingerprint and
-fail-closed ambiguity — generic is never auto-selected.
+fail-closed ambiguity — generic is never auto-selected. Declare evidence
+honestly (live install vs installer-tested); never claim a local surface
+a hosted product does not have.

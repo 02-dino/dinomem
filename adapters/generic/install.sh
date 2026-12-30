@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dinomem generic adapter installer (Tier 2, see docs/HARNESS.md).
+# dinomem generic adapter installer (see docs/HARNESS.md).
 # For any shell-capable agent harness that reads an instruction file
 # (AGENTS.md / CLAUDE.md / ...) and a skills directory. Installs neutral
 # wrapper skills + config + a marker-bounded instruction block pointing at
@@ -79,7 +79,7 @@ BEGIN="<!-- BEGIN $REPO-generic-adapter -->"
 END="<!-- END $REPO-generic-adapter -->"
 SKILL_NAMES="memory-pinning dinomem-memory"
 
-echo "$REPO generic adapter v$VERSION (Tier 2: any shell-capable harness)"
+echo "$REPO generic adapter v$VERSION (any shell-capable harness)"
 echo "  mode:         $MODE"
 echo "  workspace:    $WS_TARGET"
 echo "  target:       $TARGET"
@@ -116,7 +116,6 @@ cfg = {
     "repo": os.environ["REPO"],
     "version": os.environ["VERSION"],
     "harness": "generic",
-    "tier": 2,
     "mode": os.environ["MODE"],
     "workspace": os.environ["WS_TARGET"],
     "target": os.environ["TARGET"],

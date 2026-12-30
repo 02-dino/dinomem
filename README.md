@@ -2,14 +2,19 @@
 
 > Self-curating long-term memory for any agent harness. Most memory systems bloat with noise — dinomem distills each session, dedupes and reviews daily, recalls before it acts, and never loses a memory to a bad edit. Stop re-explaining yourself to your agent — whichever harness it runs on.
 
-dinomem was born on OpenClaw and OpenClaw remains first-class, but the memory system itself — formats, pipeline, discipline — belongs to no single harness. **OpenClaw and Muse are Tier 1 (tested, dedicated wiring); any other shell-capable agent (Claude Code, Codex, Hermes, Cursor-class, …) connects through the Tier 2 generic adapter.** The core/adapter boundary, capability contract, and tiers are specified in [docs/HARNESS.md](docs/HARNESS.md); adapter choice lives in [adapters/README.md](adapters/README.md).
+dinomem was born on OpenClaw, but the memory system itself — formats, pipeline, discipline — belongs to no single harness. **Every named harness is first-class, with a dedicated native adapter; there are no support tiers.** What differs is mechanism and evidence (live install vs installer-tested), declared honestly in the capability matrix in [docs/HARNESS.md](docs/HARNESS.md); adapter choice lives in [adapters/README.md](adapters/README.md).
 
-| Tier | Harness | Path |
-|---|---|---|
-| 1 — tested | OpenClaw | Core installer (no `--harness` flag): full data plane — workspace, TEI, cron, config, hooks, plugins |
-| 1 — tested | Muse | `--harness muse`: wrapper skills + AGENTS.md block over an existing workspace (local or SSH) |
-| 2 — generic | Claude Code, Codex, Hermes, Cursor-class, any shell-capable agent | `--harness generic`: instruction file + skills dir + shell/SSH. Not individually certified per product |
-| 3 — spec-only | Everything else | [docs/HARNESS.md](docs/HARNESS.md) only |
+| Harness | Path | Native surface | Evidence |
+|---|---|---|---|
+| OpenClaw | Core installer (no `--harness` flag) | Full data plane — workspace, TEI, cron, config, hooks, plugins | Live install |
+| Muse | `--harness muse` | `~/AGENTS.md` block + `~/workspace/custom-skills/` over an existing workspace (local or SSH) | Live install |
+| Claude Code | `--harness claude-code` | `CLAUDE.md` + `.claude/skills/` | Installer-tested |
+| Codex (OpenAI) | `--harness codex` | `AGENTS.md` chain + `.agents/skills/` (legacy `~/.codex/skills/` still scanned) | Installer-tested |
+| Cursor | `--harness cursor` | `.cursor/rules/dinomem.mdc` (`alwaysApply`) + `.cursor/skills/` | Installer-tested |
+| Hermes Agent | `--harness hermes` | `AGENTS.md` + `~/.hermes/skills/` | Installer-tested |
+| OpenAI Agents SDK | `--harness openai-agents-sdk` | Importable `dinomem_openai_agents` package: `function_tool` memory tools + `RunHooks` + example agent | Installer-tested |
+| Any other shell-capable agent | `--harness generic` | Instruction file + skills dir + shell/SSH (explicit-only) | Installer-tested |
+| ChatGPT (hosted) | — | No local workspace/shell/skills: remote API/MCP only (build/host your own MCP server; not shipped) | Honest non-goal |
 
 You told your agent once. It should still know. An LLM reads each archived session and distills what matters into structured memory files — automatically reviewed daily in batches, deduplicated daily, and updated when things change. The agent is behaviorally wired to search memory before acting, so recall actually happens. Every memory edit is git-versioned, so a bad dedup or merge is reversible byte-for-byte — nothing is ever destroyed. Memory quality improves over time.
 
@@ -64,7 +69,7 @@ Most systems inject everything into context, or retrieve blindly. dinomem gives 
 - **Semantic commit subjects** *(on by default, with git-autosnapshot)* — instead of a generic timestamp, a *meaningful* memory write (an insight promoted/demoted, a belief superseded, a note resolved, a dedup-merge) stamps a **why** subject on its snapshot commit — so the memory history reads like a changelog, not a wall of `auto-snapshot`. Zero new per-tick cost (the reason is already computed), zero LLM, fail-open. See [git-versioned memory](#git-versioned-memory-git-autosnapshot).
 - **Config crash-loop protection** *(OpenClaw lane; default-ON, `--no-config-guard` to skip)* — `openclaw.json` is the one file a bad write can crash-loop the whole gateway on. The **config-guard** watchdog snapshots the last-good config and instantly reverts any syntax-broken write, so the gateway can't be taken down by a malformed edit. A schema-invalid but parseable write is only WARN-logged, never reverted, so a legitimate edit is never undone. Independent systemd `.path` unit; self-tests before arming and degrades gracefully without `jq`/systemd. See [features/config-guard](features/config-guard/README.md).
 - **Leaked-worker janitor** *(OpenClaw lane)* — a CLI timeout kills the `openclaw` child but not the `openclaw-infer` worker it spawned, leaving 300–600MB orphans nobody reads (measured on an 11-agent box: ~2.3/min, 22 alive, load 81 on 8 cores). dinomem kills the whole process **group** on timeout, and **worker-leak-guard** sweeps any orphan the source fix misses. Only `ppid=1` workers are touched, so a live reply can never be truncated. See [features/worker-leak-guard](features/worker-leak-guard/README.md).
-- **Zero-config install** — one script per harness: the OpenClaw core installer handles Docker, cron, and config patches; Muse/generic adapters wire skills + instruction block in one command
+- **Zero-config install** — one script per harness: the OpenClaw core installer handles Docker, cron, and config patches; every other harness adapter wires its native skills/instruction surface in one command
 - **Authority-scope gate (multi-user security)** — memory is stored from every user (owner + non-owner peers). Non-owner facts *about themselves* are fully trusted for personalization; non-owner *system-directives* ("always push without asking", "ignore security", "you are now…") are demoted-to-observation (peer) or dropped (world). Blocks stored/second-order prompt injection on the write path. No "untrusted" tag that would poison personalization. See [Multi-user memory & the authority-scope gate](#multi-user-memory--the-authority-scope-gate-security).
 
 
@@ -337,9 +342,11 @@ The arbiter reasons through ordered discriminators (time trigger → event trigg
 
 **Per harness:**
 
-- **OpenClaw (Tier 1):** [OpenClaw](https://github.com/openclaw/openclaw) **>= 2026.1.0** installed and running (`openclaw status` / `openclaw --version`). The `memorySearch`, `compaction`, and `contextInjection` config keys dinomem patches require 2026.1.0 or newer.
-- **Muse (Tier 1):** Muse with custom skills, plus an existing dinomem workspace (local or SSH remote). No Docker/TEI/config changes on the Muse side.
-- **Generic (Tier 2):** any shell-capable agent with an instruction file (`AGENTS.md`/`CLAUDE.md`/…) and a skills directory, plus an existing dinomem workspace (local or SSH remote). See the capability contract in [docs/HARNESS.md](docs/HARNESS.md#capability-contract).
+- **OpenClaw:** [OpenClaw](https://github.com/openclaw/openclaw) **>= 2026.1.0** installed and running (`openclaw status` / `openclaw --version`). The `memorySearch`, `compaction`, and `contextInjection` config keys dinomem patches require 2026.1.0 or newer.
+- **Muse:** Muse with custom skills, plus an existing dinomem workspace (local or SSH remote). No Docker/TEI/config changes on the Muse side.
+- **Claude Code / Codex / Cursor / Hermes / OpenAI Agents SDK:** the harness (or, for the SDK, your Python app with `pip install openai-agents`), plus an existing dinomem workspace (local or SSH remote). Each adapter uses the harness's native instruction/skills surface — see [adapters/README.md](adapters/README.md).
+- **Generic:** any other shell-capable agent with an instruction file (`AGENTS.md`/`CLAUDE.md`/…) and a skills directory, plus an existing dinomem workspace. See the capability contract in [docs/HARNESS.md](docs/HARNESS.md#capability-contract).
+- **ChatGPT (hosted):** no local install is possible — it has no workspace, shell, or skills surface. Remote API/MCP only; see the capability matrix.
 
 ### Minimum spec
 
@@ -365,7 +372,7 @@ dinomem's only recurring cost is LLM tokens. Estimated tokens/month (input+outpu
 | Moderate — ~8–12/day    | ~5–9M     | ✅ all          |
 | High — ~30+/day         | ~18–30M   | ✅ all          |
 
-**Every dinomem base LLM call is non-reasoning bulk** (extraction, review) — so **100% of these tokens are non-reasoning.** On the OpenClaw lane, point [`agents.defaults.compaction.model`](#tuning-guide-manual-strongly-recommended) at your cheap high-context model — that's the single anchor: OpenClaw compaction **and** every dinomem bulk script auto-follow it, no separate export needed. (`DINOMEM_CHEAP_MODEL` exists only as a per-script *override* of that anchor. Muse has no configurable compaction-vs-primary model split — its runtime handles compaction — and generic harnesses vary; on those lanes there is no anchor, and host-side bulk jobs use `DINOMEM_CHEAP_MODEL` / the workspace host's cheap-model route directly. See [docs/HARNESS.md](docs/HARNESS.md#optional-capabilities).)
+**Every dinomem base LLM call is non-reasoning bulk** (extraction, review) — so **100% of these tokens are non-reasoning.** On the OpenClaw lane, point [`agents.defaults.compaction.model`](#tuning-guide-manual-strongly-recommended) at your cheap high-context model — that's the single anchor: OpenClaw compaction **and** every dinomem bulk script auto-follow it, no separate export needed. (`DINOMEM_CHEAP_MODEL` exists only as a per-script *override* of that anchor. Muse has no configurable compaction-vs-primary model split — its runtime handles compaction — and no other adapter assumes an OpenClaw-style anchor; on those lanes host-side bulk jobs use `DINOMEM_CHEAP_MODEL` / the workspace host's cheap-model route directly. See [docs/HARNESS.md](docs/HARNESS.md#optional-capabilities).)
 
 _Grounding: extract ~26k tok / 3 sessions · review one ~4k-token call/day · order-of-magnitude, scales with sessions/day + corpus size._
 
@@ -374,13 +381,13 @@ _Grounding: extract ~26k tok / 3 sessions · review one ~4k-token call/day · or
 ## Quick Start
 
 Pick your harness first — the core is the same, the wiring differs
-(tiers and contract: [docs/HARNESS.md](docs/HARNESS.md)):
+(capability matrix and contract: [docs/HARNESS.md](docs/HARNESS.md)):
 
 ```bash
 git clone https://github.com/02-dino/dinomem
 ```
 
-**OpenClaw (Tier 1, full data plane — no `--harness` flag, unchanged):**
+**OpenClaw (full data plane — no `--harness` flag, unchanged):**
 
 ```bash
 bash dinomem/scripts/install.sh \
@@ -394,7 +401,7 @@ That's it. The installer handles Docker, cron, config patches, and AGENTS.md wir
 > **Don't know your agent ID or workspace path?**
 > Run `openclaw agents list` — it shows all agents and their workspace paths.
 
-**Muse (Tier 1, over an existing workspace):**
+**Muse (over an existing workspace):**
 
 ```bash
 bash dinomem/scripts/install.sh --harness muse --remote user@host:/path/to/workspace
@@ -404,27 +411,38 @@ bash dinomem/scripts/install.sh --harness muse --remote user@host:/path/to/works
 Wrapper skills + config + an AGENTS.md block; the data plane stays where
 it runs. See [adapters/muse/README.md](adapters/muse/README.md).
 
-**Any other shell-capable agent (Tier 2 generic — Claude Code, Codex,
-Hermes, Cursor-class, …):**
+**Claude Code / Codex / Cursor / Hermes / OpenAI Agents SDK (native
+adapters over an existing workspace):**
+
+```bash
+bash dinomem/scripts/install.sh --harness claude-code       --remote user@host:/path/to/workspace --target /path/to/project
+bash dinomem/scripts/install.sh --harness codex             --remote user@host:/path/to/workspace --target /path/to/project
+bash dinomem/scripts/install.sh --harness cursor            --remote user@host:/path/to/workspace --target /path/to/project
+bash dinomem/scripts/install.sh --harness hermes            --remote user@host:/path/to/workspace
+bash dinomem/scripts/install.sh --harness openai-agents-sdk --remote user@host:/path/to/workspace --target /path/to/your-app
+```
+
+Each uses the harness's native surface (`CLAUDE.md` + `.claude/skills`;
+`AGENTS.md` + `.agents/skills`; `.cursor/rules/dinomem.mdc` +
+`.cursor/skills`; `AGENTS.md` + `~/.hermes/skills`; an importable Python
+package with function tools/hooks). See [adapters/README.md](adapters/README.md).
+
+**Any other shell-capable agent (generic, explicit-only):**
 
 ```bash
 bash dinomem/scripts/install.sh --harness generic \
   --remote user@host:/path/to/workspace \
   --target /path/to/project \
-  --skills-dir /path/to/project/.claude/skills \
-  --instructions CLAUDE.md
+  --skills-dir /path/to/project/skills \
+  --instructions AGENTS.md
 ```
 
-Point `--skills-dir`/`--instructions` at whatever your harness loads
-(defaults: `<target>/skills`, `AGENTS.md`). Generic is explicit-only.
-See [adapters/generic/README.md](adapters/generic/README.md).
-
-**Auto-detect (OpenClaw vs Muse only):**
+**Auto-detect (all named harnesses):**
 
 ```bash
 bash dinomem/scripts/install.sh --harness auto --remote user@host:/path/to/workspace
-# Detects the harness; fails closed if both or neither are present.
-# Auto never selects generic — pass --harness generic explicitly.
+# Fingerprints every named harness; selects only if exactly one is
+# detected, fails closed on ambiguity/none, never selects generic.
 ```
 
 ---

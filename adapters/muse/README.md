@@ -1,6 +1,6 @@
-# dinomem on Muse (Tier 1)
+# dinomem on Muse (first-class native adapter)
 
-> One of the dinomem harness adapters — see [adapters/README.md](../README.md) for tiers/choosing and [docs/HARNESS.md](../../docs/HARNESS.md) for the spec. Not on Muse or OpenClaw? Use the [generic adapter](../generic/README.md).
+> One of the dinomem harness adapters — see [adapters/README.md](../README.md) for choosing and the capability matrix, and [docs/HARNESS.md](../../docs/HARNESS.md) for the spec. Claude Code, Codex, Cursor, Hermes, and the OpenAI Agents SDK have their own native adapters; the [generic adapter](../generic/README.md) is for unnamed shell-capable agents.
 
 Muse support for dinomem: wrapper skills, config, and an AGENTS.md block
 that let a Muse agent operate an existing dinomem workspace — local, or

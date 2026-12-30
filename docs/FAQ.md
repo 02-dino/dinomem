@@ -1,6 +1,6 @@
 ## FAQ
 
-> dinomem is harness-agnostic (OpenClaw & Muse Tier 1, generic adapter Tier 2 — see [HARNESS.md](HARNESS.md)). Entries below that name OpenClaw/gateway specifics apply to the OpenClaw lane; core memory behavior is the same on every harness.
+> dinomem is harness-agnostic and every named harness is first-class — OpenClaw, Muse, Claude Code, Codex, Cursor, Hermes, OpenAI Agents SDK, plus generic for unnamed shell agents (see the capability matrix in [HARNESS.md](HARNESS.md); ChatGPT hosted is remote API/MCP only). Entries below that name OpenClaw/gateway specifics apply to the OpenClaw lane; core memory behavior is the same on every harness.
 
 **Which harness should I pick?**
 OpenClaw for the full data-plane install, Muse for a tested adapter over an existing workspace, `--harness generic` for any other shell-capable agent (Claude Code, Codex, Hermes, Cursor-class, …). `--harness auto` detects OpenClaw vs Muse and fails closed if ambiguous; it never guesses generic. See [adapters/README.md](../adapters/README.md).

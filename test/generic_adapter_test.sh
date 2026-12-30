@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generic_adapter_test.sh -- generic (Tier 2) adapter install/verify/
+# generic_adapter_test.sh -- generic adapter install/verify/
 # idempotency/uninstall, plus --harness dispatch incl. auto-never-generic.
 # Fully sandboxed in mktemp.
 set -u
