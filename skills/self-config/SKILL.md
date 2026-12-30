@@ -11,7 +11,7 @@ using `tools/config_tool.py`.
 
 ## Route first
 
-Run `tools/route.py classify` and confirm the arbiter selected **root** (schema ids 5, 6, 8). Id 7 (tool spec) routes to **skill** now — TOOLS.md is retired.
+Run `tools/route.py classify` and confirm the arbiter selected **root** (schema ids 5, 6, 8). Id 7 (tool spec) routes to **skill**.
 A schedule -> cron-config; a gateway event -> hook-config; on-demand procedure -> skill-config.
 Root files load EVERY turn — AGENTS.md is the LAST resort. Only unconditional, always-on config lands here.
 
@@ -48,9 +48,8 @@ preferences — e.g. "stop doing X", "always Y", "call me Z", "add a tool for…
 
 1. **Read the routing map:** open `tools/config_tool.py` and read its docstring
    — it maps intents to the target file (SOUL.md / IDENTITY.md / AGENTS.md /
-   USER.md). A tool spec / how-to-call is NOT a root write any more: OpenClaw
-   retired TOOLS.md, so the spec goes into a skill (`skill-config`) and only the
-   one-line WHEN goes into AGENTS.md.
+   USER.md). A tool spec / how-to-call is NOT a root write: the spec goes into
+   a skill (`skill-config`) and only the one-line WHEN goes into AGENTS.md.
 2. **Generate the content** for that file.
 3. **Call `config_tool.py`** to apply it.
 4. **Verify it landed (don't assume):** run
@@ -66,7 +65,7 @@ preferences — e.g. "stop doing X", "always Y", "call me Z", "add a tool for…
 | ----- | ------ |
 | `SOUL.md`, `IDENTITY.md`, `AGENTS.md` | **Confirm with the user before writing** — these change core behavior/persona. |
 | `USER.md` (outside the managed markers) | Write directly, no confirmation needed. |
-| `TOOLS.md` | **Not a target** — retired by OpenClaw; `config_tool.py` refuses it. Tool spec -> skill. |
+| `TOOLS.md` | **Not a target** — `config_tool.py` refuses it. Tool spec -> skill. |
 
 If the intent is ambiguous about which file/behavior to change — OR more than
 one target file/behavior is a plausible reading — **surface the fork, don't pick

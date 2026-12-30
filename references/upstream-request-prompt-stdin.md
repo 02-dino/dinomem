@@ -1,6 +1,6 @@
 # Upstream request: accept a prompt from stdin / a file on `openclaw infer model run`
 
-Status: DRAFTED 2026-10-29, not yet filed.
+Status: draft, not yet filed.
 Target: https://github.com/openclaw/openclaw/issues
 Affects: dinomem + dinomem-neuron (6 call sites), and any integrator that
 shells out to the inference CLI with machine-generated input.

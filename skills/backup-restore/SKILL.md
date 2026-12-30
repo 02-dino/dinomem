@@ -28,11 +28,11 @@ the user "there is no backup":
   tracked files changing at once with no matching intent — read § Mass incident.
 
 ## Mass incident (self-detected, many files at once)
-Why this section exists: 2026-12-01 a `git stash` in the parent repo swept 2850
-uncommitted files. Recovery from the stash alone "looked right" but had no
-independent check, and 943 files the stash resurrected (deleted BEFORE the
-incident) would have been restored as zombies. The snapshot store was the only
-source that could prove either; it was used only after the owner asked.
+A `git stash` in the parent repo can sweep thousands of uncommitted files.
+Recovery from the stash alone "looks right" but has no independent check, and
+files deleted BEFORE the incident resurrect as zombies. The snapshot store is
+the only source that proves either — use it before restoring, not after the
+owner asks.
 
 1. **Freeze first.** Do not pop/drop the stash, re-run the sync, or start fixing.
    Copy the current state of every affected path to a dated backup dir.
@@ -71,9 +71,9 @@ python3 DINOMEM_WORKSPACE_PLACEHOLDER/procedures/git_history.py stores          
 Store precedence: `.dinomem-snap.git` (15-min) > repo `.git` (manual, can be days
 stale) > `workspace_backup.py`. Full intent → command map: `retrieval-routing` skill,
 § History.
-> Blunder to avoid (measured 2026-11-29): running `git log`/`git show` in the PARENT
-> repo, seeing only old manual commits, and reporting "no automatic history". The
-> snapshot store had a 15-min tick of the file and its deletion commit.
+> Blunder to avoid: running `git log`/`git show` in the PARENT repo, seeing
+> only old manual commits, and reporting "no automatic history". The snapshot
+> store holds a 15-min tick of the file and its deletion commit.
 
 ## Recovery source order (try in THIS order — do not stop early)
 

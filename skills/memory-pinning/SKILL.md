@@ -30,7 +30,7 @@ of five durable surfaces. Answer this first:
 | ------------ | ------- | ----- |
 | A fact, a decision already taken, a person's detail, an outcome, a todo | **memory** ✅ | continue in this skill |
 | A routing rule, an SOP, a "when to use X" policy | root | `self-config` skill → AGENTS.md |
-| A tool spec / how-to-invoke | skill | `skill-config` skill → skill body (+ one AGENTS.md trigger line). TOOLS.md is retired. |
+| A tool spec / how-to-invoke | skill | `skill-config` skill → skill body (+ one AGENTS.md trigger line) |
 | A persona trait / tone rule | root | `self-config` skill → SOUL.md / IDENTITY.md |
 | A repeatable procedure needed only sometimes | skill | `skill-config` skill |
 | Something time-triggered | cron | `cron-config` skill |
@@ -92,8 +92,8 @@ cannot later contradict.
 - Before trusting ANY state claim about infra/work ("is this wired?", "which copy is
   canonical?", "did this ship?"), **compute it from git FIRST** — `git log`/`diff`
   or `git_history.py` — NOT grep-on-one-copy, NOT a pin, NOT memory. git wins,
-  always. (Proven 2026-08-01: grepping ONE stale copy → "not done" → a whole session
-  of thrash rebuilding work git would have shown already existed.)
+  always. (Grepping ONE stale copy → "not done" → a whole session of thrash
+  rebuilding work git shows already exists.)
 - A pin can't rot into the dangerous stale-but-authoritative state, because it holds
   no fact reality can contradict — only a decision **you** can deliberately change.
 - **New info contradicts a pin?** If it contradicts *state* → irrelevant, state was
@@ -136,12 +136,12 @@ push → `git -C <repo> rev-parse HEAD == @{u}`. Never write narrative done_when
 ("pushed to repo", "told the user") — unverifiable notes never auto-close and rot.
 The resolver only acts on `done_when` + `stale_after` (`remind_on` only drives the reminder lane); other fields are left untouched.
 
-### `shipped_when` — the brainstorm resolver key (added 2026-07-25)
+### `shipped_when` — the brainstorm resolver key
 
 `type: brainstorm` notes (see `project-notes` skill) are settled-thinking, not tasks,
-so they carry NO `done_when` — which historically meant **a brainstorm whose idea
-SHIPPED had no machine-checkable resolution trigger and rotted at `status: design`
-forever** until a human flipped it by hand. Fix: an OPTIONAL `shipped_when:` field.
+so they carry NO `done_when` — without a machine-checkable trigger, **a brainstorm
+whose idea SHIPPED rots at `status: design`** until a human flips it by hand.
+The trigger is an OPTIONAL `shipped_when:` field.
 
 - **When the brainstorm has a shippable outcome** (the thinking crystallized into a
   concrete artifact): add `shipped_when: <locally-checkable>` — SAME verifiability
@@ -190,8 +190,8 @@ Read the JSON on stdout:
 **Scope:** fires for durable `_pin_` writes and for `_note_` writes; skip for quick
 read-only lookups and for editing a file you already identified.
 
-**Why:** proven 2026-07-11 — a new `_pin_` nearly stacked on (and contradicted) an
-existing pin; embedding-based dedup catches topic overlap a slug check cannot.
+**Why:** a new `_pin_` can stack on (and contradict) an existing pin;
+embedding-based dedup catches topic overlap a slug check cannot.
 Slugs differ but topics overlap, so this is **semantic**, not a slug match. The
 script uses adaptive z-score scoring (absolute e5 thresholds don't generalize);
 tune via `DINOMEM_DEDUP_Z` / `DINOMEM_DEDUP_ABS_FLOOR` if a corpus over/under-flags.
@@ -214,9 +214,7 @@ into it instead of stacking a duplicate), then auto-write a `_note_` when:
   The other triggers all key on *deferred work*, so settled-thinking-with-no-task
   falls through and evaporates on compaction. Auto-write `type: brainstorm`,
   `status: design` — the Ideator critiques it, and its settled sub-decisions get
-  distilled into durable `memory/*.md` items on resolution. Proven gap
-  (2026-07-24): an 8-turn Honcho/OpenViking port design vanished because no
-  trigger fired — recoverable only by luck of transcript indexing.
+  distilled into durable `memory/*.md` items on resolution.
 
 **Guardrail:** only if a concrete `done_when` is writable; personal/ambiguous → ask
 first. (`design_decision` notes are the ONE exception: they have no `done_when` —
