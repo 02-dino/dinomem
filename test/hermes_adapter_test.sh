@@ -18,7 +18,7 @@ SK="$TG/skills"; INSTR="$TG/AGENTS.md"
 
 t "dry-run writes nothing" 'bash "$A/install.sh" --workspace "$WS" --target "$TG" --dry-run >/dev/null && [ ! -e "$SK" ] && [ ! -e "$INSTR" ]'
 t "install succeeds" 'bash "$A/install.sh" --workspace "$WS" --target "$TG" >/dev/null'
-t "skills+config+schedules installed" '[ -f "$SK/dinomem-memory/SKILL.md" ] && [ -f "$SK/memory-pinning/SKILL.md" ] && [ -f "$SK/dinomem-hermes/config.json" ] && [ -f "$SK/dinomem-hermes/schedules.md" ]'
+t "skills+config+schedules installed" '[ -f "$SK/dinomem-memory/SKILL.md" ] && [ -f "$SK/ruminate-bootstrap/SKILL.md" ] && [ -f "$SK/memory-pinning/SKILL.md" ] && [ -f "$SK/dinomem-hermes/config.json" ] && [ -f "$SK/dinomem-hermes/schedules.md" ]'
 t "config harness" 'python3 -c "import json,sys; c=json.load(open(sys.argv[1])); assert c[\"harness\"]==\"hermes\" and c[\"mode\"]==\"local\" and \"tier\" not in c" "$SK/dinomem-hermes/config.json"'
 t "instruction block present" 'grep -q "BEGIN dinomem-hermes-adapter" "$INSTR"'
 t "verify passes" 'bash "$A/verify.sh" --target "$TG" >/dev/null'

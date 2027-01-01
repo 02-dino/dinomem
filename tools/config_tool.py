@@ -16,7 +16,9 @@ Usage (import):
 
 ## ARBITER FIRST (surface selection before this tool)
 Root files load EVERY turn. Before writing one, run `tools/route.py classify` and confirm the
-surface is genuinely ROOT (not cron/hook/skill). If the behavior has a schedule -> cron_tool.py;
+surface is genuinely ROOT (not structural/cron/hook/skill). A mechanically checkable
+violation -> a structural lint/script/test/runtime check, never prose (writing the same
+instruction a second time makes that mandatory). If the behavior has a schedule -> cron_tool.py;
 an event trigger -> hook_tool.py; is on-demand procedure -> skill_tool.py. Only unconditional,
 always-on config lands here. Among root files there is NO ranking — pick the file that matches
 the content type. AGENTS.md is the CORRECT home for SOPs/rules/when_to_use, not a last resort.

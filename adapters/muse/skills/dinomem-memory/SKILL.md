@@ -31,7 +31,10 @@ touch it.
 ## Surface arbiter
 
 Record (a fact/outcome) -> memory. Govern (a rule that must shape future
-turns) -> AGENTS.md or a skill. A rule parked in memory is never loaded.
+turns) -> a structural check first when the violation is mechanically
+checkable (lint/script/test/runtime check) — writing the same instruction
+a second time makes that escalation mandatory, never duplicate prose —
+else AGENTS.md or a skill. A rule parked in memory is never loaded.
 Scheduling -> workspace-host crontab/systemd timer (never a Muse VM
 timer; those do not survive to the next day); event reaction -> Muse hooks.
 
@@ -41,3 +44,10 @@ Use the workspace backup procedures documented in the repo
 (`procedures/workspace_backup.py`); verify against a pre-incident snapshot
 before claiming anything is recovered. The Muse adapter itself never
 writes MEMORY.md or workspace data.
+
+## Obsidian export
+
+On the workspace host: `python3 procedures/obsidian_export.py --out <vault-dir>`
+exports `memory/` as an Obsidian-openable vault with a wikilink index
+(`--index-format markdown` / `--link-mode symlink` optional). The vault
+is a snapshot; dinomem never reads it back.

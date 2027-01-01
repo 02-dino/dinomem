@@ -37,7 +37,7 @@ bash adapters/muse/uninstall.sh [--muse-home DIR] [--dry-run]
 
 ## What gets installed
 
-- Wrapper skills in `~/workspace/custom-skills/`: `memory-pinning`, `dinomem-memory`.
+- Wrapper skills in `~/workspace/custom-skills/`: `memory-pinning`, `dinomem-memory`, `ruminate-bootstrap`.
 - Config at `~/workspace/custom-skills/dinomem-muse/config.json`
   (mode, workspace, version) — skills read it; no hardcoded paths.
 - `schedules.md` next to the config: judgment jobs to schedule on the

@@ -11,7 +11,8 @@ capability matrix, evidence labels, and core/adapter contract are in
 ## Common adapter behavior
 
 Every adapter except the OpenClaw core installer operates an **existing**
-workspace. It installs wrapper skills (`memory-pinning`, `dinomem-memory`),
+workspace. It installs wrapper skills (`memory-pinning`, `dinomem-memory`,
+`ruminate-bootstrap`),
 a `dinomem-<harness>/config.json` in the skills dir, a `schedules.md`
 host-side jobs doc, and a marker-bounded block in the harness's instruction
 file. It does not install Docker/TEI, patch harness config, create crons,
@@ -36,6 +37,11 @@ exactly one is detected; ambiguity or none fails closed. Generic is
 explicit-only and never auto-selected.
 
 ## Install
+
+These adapter installs are also the **lite (reflect-only)** path: point
+one at a fresh folder containing a `memory/` directory and you get
+recall-first, pinning, and review discipline with no data plane. Framing
+and upgrade path: [README — Lite](../README.md#lite-reflect-only--start-here).
 
 ```bash
 # OpenClaw — full data plane, no flag

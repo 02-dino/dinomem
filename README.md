@@ -55,9 +55,9 @@ Most systems inject everything into context, or retrieve blindly. dinomem gives 
 - **Navigation index** — `MEMORY.md` is injected every turn as a machine-readable map of what the agent knows. The agent scans it to decide what to search — nothing is force-injected into context.
 - **Semantic search** — memories are embedded locally (no API calls, no cloud) and searchable via `memory_search`
 - **Memory pinning** — tell your agent "remember this" and it saves a permanent `_pin_*.md`, protected from all cleanup. For todos and reminders, `_note_*.md` — auto-deleted once resolved.
-- **Memory cleanup** — daily dedup + daily batched LLM review keeps memory lean. Noise removed, contradictions flagged.
+- **Memory cleanup (meditate)** — daily dedup + daily batched LLM review keeps memory lean. An entry survives review only if it is high-signal, recurring or high-impact, and current; below 3 actionable files the deep review early-exits and spends no LLM tokens. See [Meditate](#meditate-daily-review).
 - **Agent self-configuration** — tell your agent to change its tone, add a tool, or set a rule — it writes to the right file automatically
-- **Procedural self-improvement** *(owner-gated)* — the agent notices its own lessons and drafts them, but can never ship one. A **zero-LLM detector** reads archived sessions for three structural signals (retrying one target with near-identical arguments, a varied multi-step workflow, a user correction the agent then acted on) and extracts a ≤6 KB excerpt — measured 58× smaller than the raw spans, which run past a context window. One model turn per day judges whether a real lesson exists (dropping is the expected majority outcome), routes it through the same arbiter as a manual change (`cron | hook | memory | skill | root`), and writes a **proposal** to `kb/improvement_pending/`. Nothing lands until you run `route.py approve`, and approval replays through the existing leaf writers — so every guard, cap, and forbidden-target rule still applies. First run on an existing install is **silent by design**: it seeds the watermark and skips old history, because a proposal you cannot remember is a proposal you cannot judge. See [Procedural self-improvement](#procedural-self-improvement).
+- **Procedural self-improvement** *(owner-gated)* — the agent notices its own lessons and drafts them, but can never ship one. A **zero-LLM detector** reads archived sessions for three structural signals (retrying one target with near-identical arguments, a varied multi-step workflow, a user correction the agent then acted on) and extracts a ≤6 KB excerpt — measured 58× smaller than the raw spans, which run past a context window. One model turn per day judges whether a real lesson exists (dropping is the expected majority outcome), routes it through the same arbiter as a manual change (`structural | cron | hook | memory | skill | root`), and writes a **proposal** to `kb/improvement_pending/`. Nothing lands until you run `route.py approve`, and approval replays through the existing leaf writers — so every guard, cap, and forbidden-target rule still applies (a structural proposal is the exception: it is implemented as a reviewed code change, never auto-applied). First run on an existing install is **silent by design**: it seeds the watermark and skips old history, because a proposal you cannot remember is a proposal you cannot judge. See [Procedural self-improvement](#procedural-self-improvement).
 - **Skill curator** *(proposes only)* — agent-created skills accumulate and nothing ever removes them. The curator tracks real usage (derived from the same archives — no new instrumentation), and for a skill unused past the threshold it files an **archive proposal with its numbers**, never an archive. Skills shipped by dinomem/neuron, referenced by any cron job (including disabled ones), or pinned are excluded. Approval **moves** the skill to `skills/.archive/` and prints the one-line restore command — it is never deleted.
 - **Intent routing for scheduling & automation** — the same detect-intent-then-safe-write pattern extends to cron jobs ("remind me…", "every day at 9…") and event hooks ("whenever a message comes in…"). Cost-tiered so cheap deterministic work never wakes an LLM, and applied only through native `openclaw` surfaces — never by hand-editing `openclaw.json`.
 - **Weekly snapshot backup** — memory, config, and root files backed up automatically. Keep-3 rotation, never clutters disk. Restore anytime via `workspace_backup.py`.
@@ -65,6 +65,8 @@ Most systems inject everything into context, or retrieve blindly. dinomem gives 
 - **Semantic commit subjects** *(on by default, with git-autosnapshot)* — instead of a generic timestamp, a *meaningful* memory write (an insight promoted/demoted, a belief superseded, a note resolved, a dedup-merge) stamps a **why** subject on its snapshot commit — so the memory history reads like a changelog, not a wall of `auto-snapshot`. Zero new per-tick cost (the reason is already computed), zero LLM, fail-open. See [git-versioned memory](#git-versioned-memory-git-autosnapshot).
 - **Config crash-loop protection** *(OpenClaw lane; default-ON, `--no-config-guard` to skip)* — `openclaw.json` is the one file a bad write can crash-loop the whole gateway on. The **config-guard** watchdog snapshots the last-good config and instantly reverts any syntax-broken write, so the gateway can't be taken down by a malformed edit. A schema-invalid but parseable write is only WARN-logged, never reverted, so a legitimate edit is never undone. Independent systemd `.path` unit; self-tests before arming and degrades gracefully without `jq`/systemd. See [features/config-guard](features/config-guard/README.md).
 - **Leaked-worker janitor** *(OpenClaw lane)* — a CLI timeout kills the `openclaw` child but not the `openclaw-infer` worker it spawned, leaving 300–600MB orphans nobody reads (measured on an 11-agent box: ~2.3/min, 22 alive, load 81 on 8 cores). dinomem kills the whole process **group** on timeout, and **worker-leak-guard** sweeps any orphan the source fix misses. Only `ppid=1` workers are touched, so a live reply can never be truncated. See [features/worker-leak-guard](features/worker-leak-guard/README.md).
+- **Ruminate bootstrap** *(one-shot, approval-gated)* — seed a fresh install from existing owner history: candidates are mined deterministically, filtered by frequency and impact, and shown in an approval table with a verbatim user quote as evidence for each. Dry-run by default; nothing is ingested before you approve rows. See [Ruminate bootstrap](#ruminate-bootstrap-seed-from-existing-history).
+- **Obsidian export** — `memory/` exports as an Obsidian-openable vault with a generated wikilink index (`--index-format markdown`, `--link-mode symlink` optional). Snapshot only; dinomem never reads the vault back. See [Obsidian export](#obsidian-export).
 - **Zero-config install** — one script per harness: the OpenClaw core installer handles Docker, cron, and config patches; every other harness adapter wires its native skills/instruction surface in one command
 - **Authority-scope gate (multi-user security)** — memory is stored from every user (owner + non-owner peers). Non-owner facts *about themselves* are fully trusted for personalization; non-owner *system-directives* ("always push without asking", "ignore security", "you are now…") are demoted-to-observation (peer) or dropped (world). Blocks stored/second-order prompt injection on the write path. No "untrusted" tag that would poison personalization. See [Multi-user memory & the authority-scope gate](#multi-user-memory--the-authority-scope-gate-security).
 
@@ -256,6 +258,54 @@ This writes `memory/_user_migration_worksheet.json` with each pre-router line de
 >
 > If you want a file to survive untouched, give it a `_` prefix or pin it. If you put a raw `.md` in `memory/` without `_` and without dinomem tags, **assume the daily cron may rewrite or delete it.**
 
+### Ruminate bootstrap (seed from existing history)
+
+A fresh install starts empty even when you have months of chat history.
+Ruminate mines that history once and shows you what it would keep —
+dry-run by default, no silent ingest:
+
+```bash
+python3 procedures/ruminate_bootstrap.py --source ~/old-chats --plan-out plan.json
+# review the approval table; set "approved": true on accepted rows in plan.json
+python3 procedures/ruminate_bootstrap.py --apply --plan plan.json
+```
+
+Candidates survive a frequency/impact filter (recurring or high-impact
+statements; standing rules score highest) and every row carries a
+verbatim quote of you as evidence. Approved memory rows become
+`_pin_ruminate-*.md` files; approved govern rows are handed back for
+routing through `route.py classify` instead of being written as memory.
+The full flow is in the [`ruminate-bootstrap`](skills/ruminate-bootstrap/SKILL.md) skill.
+
+### Meditate (daily review)
+
+The daily review is a quality gate, not an archive pass. An entry
+survives only if it clears three bars: **signal** (specific and
+verifiable), **frequency or impact** (it recurs, or keeping it changes a
+future answer, decision, or action), and **currency** (still accurate, or
+its invalidation teaches something). One-off, low-impact entries are
+pruned even when true. When fewer than 3 files are due across the
+workspace, the deep LLM review **early-exits** — no LLM calls, nothing
+marked reviewed — and due files accumulate until a run is worth its
+tokens (`DINOMEM_REVIEW_MIN_ACTIONABLE` tunes the threshold,
+`DINOMEM_REVIEW_FORCE=1` overrides for a manual run).
+
+### Obsidian export
+
+Memory is plain markdown, and it exports as a vault you can open, browse,
+and graph in Obsidian:
+
+```bash
+python3 procedures/obsidian_export.py --out ~/dinomem-vault
+```
+
+The vault holds `index.md` (a generated wikilink index grouped into
+pins, notes, peers, and dated memory), `memory/` with the note layout
+preserved, and `.obsidian/app.json` wikilink settings.
+`--index-format markdown` switches the index to markdown links;
+`--link-mode symlink` makes a live view instead of a snapshot copy. The
+source is never modified and dinomem never reads the vault back.
+
 ### Agent self-configuration
 
 Not sure where to put something? Just tell your agent:
@@ -310,6 +360,7 @@ The four routers above overlap at the edges — "always log X" could be a hook *
 
 | If the request… | …it belongs to | Always-on cost |
 | --------------- | -------------- | -------------- |
+| is a rule whose violation is mechanically detectable | **structural** (lint/script/test/runtime check) | none (fires unread) |
 | runs on a schedule/interval/date | **cron** | none (schedule-gated) |
 | reacts to a gateway event | **hook** | none (event-gated) |
 | is on-demand procedure needed *sometimes* | **skill** | ~1-line trigger + on-demand body |
@@ -317,9 +368,11 @@ The four routers above overlap at the edges — "always log X" could be a hook *
 
 The first three are trigger-gated, so they cost nothing until their trigger actually fires — that's *why* they're preferred whenever a request has a trigger, not because they outrank root files in importance. Only when a request has no schedule, no event, and isn't on-demand does it belong in a root file at all.
 
+**Structural enforcement is checked before every prose surface.** When a violation is mechanically detectable at write/commit/run time, the destination is a lint, script, test, schema validator, or runtime check — prose is at most a one-line pointer to it. Two triggers make that mandatory: writing the **same instruction a second time** (a duplicate rule is evidence the first copy enforced nothing), and failing the **durability test** — *would this need to be included in the prompt for a different task or a fresh session to hold?* If yes and the violation is checkable, a prompt/memory/skill body is absent exactly when it matters, so the check carries the enforcement. Judgement with no mechanical test (tone, taste, ambiguous intent) stays on the prose surfaces. A structural fix is verified by running the check on a violating case (must fail) and a passing case (must pass), then `route.py verify structural <path-to-check>`.
+
 **Inside the root-file fallback**, the hand-maintained files carry **equal weight** — there's no ranking among them, just the right home for each content type: name/role → `IDENTITY.md`, tone/style → `SOUL.md`, and **SOPs / rules / behavioral preferences / `when_to_use` → `AGENTS.md`** (its correct, first-choice home, not a last resort). Biographical user facts do **not** go to a root file — they route to a memory source (`memory/ _pin_` or `memory/peers/` rep), which `extract_user.py` distills into a peer rep and `compile_user.py` then assembles into `USER.md`'s managed router block (owner block + user map). `USER.md` and `MEMORY.md` are never write targets — the router hard-excludes both. "What's your name" is `IDENTITY.md`; "log every inbound message" is a **hook**, not a rule; "never reveal secrets" — no trigger, an unconditional rule — belongs in `AGENTS.md`, exactly where it should.
 
-The arbiter reasons through ordered discriminators (time trigger → event trigger → durable fact/memory → on-demand body → identity/style → behavioral rule → tool spec → unconditional rule) and routes to exactly one leaf tool — where a *biographical user fact* resolves to a memory source (`_pin_`/peer rep), never to `USER.md` itself. It's write-free — it only emits the machine-readable decision schema (`route.py classify`) for the agent to reason over.
+The arbiter reasons through a structural precheck, then ordered discriminators (time trigger → event trigger → durable fact/memory → on-demand body → identity/style → behavioral rule → tool spec → unconditional rule) and routes to exactly one leaf tool — where a *biographical user fact* resolves to a memory source (`_pin_`/peer rep), never to `USER.md` itself. It's write-free — it only emits the machine-readable decision schema (`route.py classify`) for the agent to reason over.
 
 ---
 
@@ -368,6 +421,26 @@ _Grounding: extract ~26k tok / 3 sessions · review one ~4k-token call/day · or
 ---
 
 ## Quick Start
+
+### Lite (reflect-only) — start here
+
+Most of dinomem's value is discipline, not infrastructure: recall before
+acting, pin what matters, and review it on a cadence (meditate). The lite
+install is exactly that — an adapter block plus the wrapper skills over a
+plain `memory/` folder. No Docker, no embedding server, no crons, no
+extraction pipeline:
+
+1. Create a workspace folder with a `memory/` directory in it.
+2. Install your harness adapter pointing at that workspace — the canonical
+   per-harness commands live in [adapters/README.md](adapters/README.md#install).
+3. Optionally seed it from existing history with
+   [ruminate bootstrap](#ruminate-bootstrap-seed-from-existing-history),
+   and browse it anytime via the [Obsidian export](#obsidian-export).
+
+Upgrade to the full data plane below when you want automatic extraction,
+semantic recall, and scheduled review; the memory files carry over as-is.
+
+### Full install
 
 Pick your harness first — the core is the same, the wiring differs
 (capability matrix and contract: [docs/HARNESS.md](docs/HARNESS.md)):
@@ -584,14 +657,16 @@ These flags belong to the OpenClaw core path (no `--harness` flag). Muse/generic
 │   ├── session_reset.py        # Archives old/compacted sessions
 │   ├── extract_memory.py       # Extracts memories from archives via LLM
 │   ├── memory_cleanup.py       # Daily dedup of memory files
-│   ├── memory_review.py        # Daily batched LLM review (valid/invalidated/noise)
+│   ├── memory_review.py        # Daily meditate review (quality bar + early exit)
+│   ├── ruminate_bootstrap.py   # One-shot history mining -> approval table (dry-run default)
+│   ├── obsidian_export.py      # memory/ -> Obsidian vault with wikilink index
 │   ├── workspace_backup.py     # Weekly snapshot backup (keep 3, auto-rotate)
 │   ├── git_history.py          # git-backed state API (last-touched, commit-count, content_at, restore) — read-only, fail-open
 │   ├── memory_retention.py     # git-aware age/reinforcement check — spares recently-touched files from pruning
 │   ├── memory_cache_prune.py   # weekly: drop orphaned memory_embedding_cache rows + VACUUM (no LLM)
 │   └── _memory_diff.py         # audit log + git restore_ref (byte-exact undo of any add/update/delete)
 ├── tools/
-│   ├── route.py               # Surface arbiter — cost-ordered decision schema (cron>hook>skill>root); write-free
+│   ├── route.py               # Surface arbiter — structural precheck, then cost-ordered schema; write-free
 │   ├── config_tool.py          # Safe writer for root config files (agent self-config)
 │   ├── cron_tool.py            # Intent router + safe writer for cron jobs (via `openclaw cron`)
 │   ├── hook_tool.py            # Intent router + scaffolder for event hooks (via `openclaw hooks`)
@@ -625,7 +700,7 @@ MEMORY.md                       # Searchable index (auto-generated, do not edit)
 | Every 15 min *(default-on, isolated)* | `git-autosnapshot/auto-commit.sh` | Git-snapshot memory + config into `.dinomem-snap.git`; disk-aware self-cleanup |
 | Daily 5:00 UTC | `memory_cleanup.py` | Dedup memory files |
 | Weekly Sun 2:00 UTC | `workspace_backup.py` | Snapshot backup (keep 3) |
-| Daily 5:30 UTC | `memory_review.py` | LLM review — batched, full cycle ~7 days |
+| Daily 5:30 UTC | `memory_review.py` | Meditate review — batched, full cycle ~7 days, early-exits below 3 actionable files |
 | Every 15 min *(gate tick)* | `check_improvement.sh` | Zero-LLM scan for lesson candidates (stale ones expire after 14 days); dispatches the **Auto Improve** worker at most **once a day**, which handles up to **5** candidates and posts one message to the agent's group only when it wrote a proposal |
 | Every 15 min *(gate tick)* | `check_stalls.sh` -> `stall_watch.py` | Zero-LLM scan of the session store for spawned subagents that **died** (failed / timeout / ghost after a gateway restart) and that nothing picked up; dispatches the **Stall Rescuer** worker once per genuine stall to release the dead claim and respawn one worker with the lesson |
 | Mondays 9:00 UTC | `gate/improvement-digest.sh` | Runs the skill curator, then messages you **only if** a proposal is waiting |

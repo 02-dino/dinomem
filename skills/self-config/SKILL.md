@@ -11,7 +11,12 @@ using `tools/config_tool.py`.
 
 ## Route first
 
-Run `tools/route.py classify` and confirm the arbiter selected **root** (schema ids 5, 6, 8). Id 7 (tool spec) routes to **skill**.
+Run `tools/route.py classify` first. Its **structural precheck** runs before
+every prose surface: a mechanically checkable violation routes to a
+lint/script/test/runtime check, not a rule — and writing the same instruction
+a second time makes that escalation mandatory. Only when the precheck does
+not fire, confirm the arbiter selected **root** (schema ids 5, 6, 8). Id 7
+(tool spec) routes to **skill**.
 A schedule -> cron-config; a gateway event -> hook-config; on-demand procedure -> skill-config.
 Root files load EVERY turn — AGENTS.md is the LAST resort. Only unconditional, always-on config lands here.
 

@@ -47,8 +47,12 @@ days (`DINOMEM_IMPROVE_EXPIRE_DAYS`) are dropped zero-LLM by
    ```
    Apply the schema it prints. The fork that matters: does this RECORD
    something (fact/outcome/todo -> memory) or GOVERN future turns (rule/SOP/
-   tool spec/persona)? A GOVERN item walks the cost order IN ORDER and stops at
-   the first surface whose test it passes: schedule -> cron, a moment the
+   tool spec/persona)? A GOVERN item first passes the structural precheck in
+   the schema: a mechanically checkable violation -> structural (a
+   lint/script/test/runtime check; proposals for it are implemented as a
+   reviewed code change, never auto-applied). Otherwise it walks the cost
+   order IN ORDER and stops at the first surface whose test it passes:
+   schedule -> cron, a moment the
    gateway can see (an inbound message, a command, a tool call) -> hook/plugin,
    an on-demand procedure -> skill, always-on -> root (last, must earn it).
    Both RECORD and GOVERN -> split, and the half you propose this pass is the
@@ -71,7 +75,7 @@ days (`DINOMEM_IMPROVE_EXPIRE_DAYS`) are dropped zero-LLM by
      "id": "<candidate id>",
      "status": "pending",
      "created_at": <epoch>,
-     "surface": "memory|skill|cron|hook|root",
+     "surface": "structural|memory|skill|cron|hook|root",
      "title": "<one line, what changes>",
      "argument": "<why, citing what happened in the excerpt>",
      "evidence_ref": "<candidate id>",
@@ -79,6 +83,7 @@ days (`DINOMEM_IMPROVE_EXPIRE_DAYS`) are dropped zero-LLM by
    }
    ```
    - memory -> `{"path": "memory/_pin_<slug>.md", "content": "<full file>"}`
+   - structural -> `{"check": "<path the check will live at>", "violating_case": "...", "passing_case": "..."}` (implemented as a reviewed code change; `route.py approve` refuses to auto-apply it)
    - every other surface -> `{"argv": [...]}` for its leaf writer
      (`skill_tool.py` / `cron_tool.py` / `hook_tool.py` / `config_tool.py`)
    Never pass `--confirmed`: the owner's approval IS the confirmation, and the

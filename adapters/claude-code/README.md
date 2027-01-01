@@ -34,7 +34,7 @@ bash adapters/claude-code/uninstall.sh --target DIR [--skills-dir DIR] [--instru
 | Core need | Claude Code equivalent |
 |---|---|
 | Instruction file | `CLAUDE.md` (project) or `~/.claude/CLAUDE.md` (user) — marker block |
-| Skills | `.claude/skills/<name>/SKILL.md` project, `~/.claude/skills/` user; invoke `/dinomem-memory`, `/memory-pinning` or let Claude select by description |
+| Skills | `.claude/skills/<name>/SKILL.md` project, `~/.claude/skills/` user; invoke `/dinomem-memory`, `/memory-pinning`, `/ruminate-bootstrap` or let Claude select by description |
 | Native memory search | Claude Code auto-memory (its own `MEMORY.md`) is the curated layer; archive recall via wrapper skills + shell/SSH. Adapter never writes auto-memory |
 | Hooks | Claude Code hooks exist but this adapter installs none (no harness config patching); recall-first/cold-start are CLAUDE.md rules |
 | Scheduler | Host crontab/systemd on the workspace host (schedules.md); no Claude Code cron wiring |

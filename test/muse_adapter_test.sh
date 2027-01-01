@@ -13,6 +13,7 @@ MEM_BEFORE="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv
 
 t "dry-run writes nothing" 'bash "$R/adapters/muse/install.sh" --workspace "$WS" --muse-home "$MH" --dry-run >/dev/null && [ ! -e "$MH/AGENTS.md" ] && [ ! -e "$MH/workspace" ]'
 t "install succeeds" 'bash "$R/adapters/muse/install.sh" --workspace "$WS" --muse-home "$MH" >/dev/null'
+t "ruminate skill installed" '[ -f "$MH/workspace/custom-skills/ruminate-bootstrap/SKILL.md" ]'
 t "verify passes" 'bash "$R/adapters/muse/verify.sh" --muse-home "$MH" >/dev/null'
 t "re-install idempotent" 'bash "$R/adapters/muse/install.sh" --workspace "$WS" --muse-home "$MH" >/dev/null && [ "$(grep -c "BEGIN dinomem-muse-adapter" "$MH/AGENTS.md")" = 1 ]'
 t "MEMORY.md untouched" '[ "$(python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],\"rb\").read()).hexdigest())" "$MH/MEMORY.md")" = "$MEM_BEFORE" ]'

@@ -1283,7 +1283,7 @@ fi
 # so a plain `gateway restart` never re-reads it. See docs/FAQ.md.
 
 # ── 2d) Install skills ───────────────────────────────────────
-hr "Skills (memory-pinning, backup-restore, self-config)"
+hr "Skills (all skills/ in package)"
 if [ -d "$SKILL_DIR/skills" ]; then
   for _sk in "$SKILL_DIR/skills"/*/; do
     [ -d "$_sk" ] || continue
@@ -3756,7 +3756,7 @@ DINOMEM_BODY=$(cat <<'DINOMEM_AGENTS_BODY'
     skip: do not call memory_search every turn
 
   skills:
-    self_observed_insight: fires when YOU noticed it, not when the user asked — the asymmetry this closes is that every other trigger below waits on "user implies", so an agent-noticed improvement has exactly one open door by default (memory), so it takes that door unless routed. BEFORE writing anything durable, answer one question: does this RECORD something (fact|decision|outcome|todo|person detail) or GOVERN future turns (rule|SOP|routing|trigger|tool spec|persona)? RECORD → memory. GOVERN → run `tools/route.py classify` and place it on the surface it names (cron|hook|skill|root), NOT a _pin_. BOTH → SPLIT, rule to its surface + fact to memory, never one file for both. WHY this is not a style preference: memory is retrieval-gated, so a RULE parked in a _pin_ is never loaded and the behaviour silently never happens — facts survive unannounced, rules do not.
+    self_observed_insight: fires when YOU noticed it, not when the user asked — the asymmetry this closes is that every other trigger below waits on "user implies", so an agent-noticed improvement has exactly one open door by default (memory), so it takes that door unless routed. BEFORE writing anything durable, answer one question: does this RECORD something (fact|decision|outcome|todo|person detail) or GOVERN future turns (rule|SOP|routing|trigger|tool spec|persona)? RECORD → memory. GOVERN → run `tools/route.py classify` and place it on the surface it names (structural|cron|hook|skill|root), NOT a _pin_. A mechanically checkable violation routes structural (lint/script/test/runtime check); writing the same instruction a second time makes that mandatory — never duplicate prose. BOTH → SPLIT, rule to its surface + fact to memory, never one file for both. WHY this is not a style preference: memory is retrieval-gated, so a RULE parked in a _pin_ is never loaded and the behaviour silently never happens — facts survive unannounced, rules do not.
     memory_pin: a RECORD to store — user says remember/pin/note this, you commit to deferred work, or a todo/reminder/time-bound/project task arises → read skill "memory-pinning" for _pin_/_note_/project format + done_when rules. NOT the home for a rule/SOP/behaviour change (route those via self_observed_insight above).
     self_config: when user implies changing behavior/rules/workflow/persona/tools/preferences → read skill "self-config"
     cron_config: when user implies scheduling/reminding/recurring checks/automation timing ("every day", "remind me", "check X periodically") → read skill "cron-config"
@@ -3772,7 +3772,7 @@ DINOMEM_BODY=$(cat <<'DINOMEM_AGENTS_BODY'
   durability_tripwire:
     fires_on: own_draft pre_send
     smell: draft commits remember|note|always|never_again|from_now_on X AND only THIS session context makes it stick
-    rule: red_flag NOT solution; context_only_fix=gone_next_session; STOP send → self_modification_request → route.py classify → land X on durable_surface[cron|hook|skill|tool|root]
+    rule: red_flag NOT solution; context_only_fix=gone_next_session; STOP send → self_modification_request → route.py classify → land X on durable_surface[structural|cron|hook|skill|tool|root]; durability_test: would X need to be in the prompt for a different task/fresh session to hold + checkable → structural
     forbid: ship "ok I'll remember X" | one_turn_change as_fix; change=SYSTEMATIC not context_dependent
     exit: skip only if X one_off no_future_relevance OR already on durable_surface[verify not_assume]
 

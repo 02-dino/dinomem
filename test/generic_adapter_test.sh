@@ -17,7 +17,7 @@ ARGS="--target $TG --skills-dir $TG/.claude/skills --instructions CLAUDE.md"
 
 t "dry-run writes nothing" 'bash "$GA/install.sh" --workspace "$WS" $ARGS --dry-run >/dev/null && [ ! -e "$TG/.claude" ] && ! grep -q "dinomem-generic" "$TG/CLAUDE.md"'
 t "install succeeds" 'bash "$GA/install.sh" --workspace "$WS" $ARGS >/dev/null'
-t "skills+config installed" '[ -f "$TG/.claude/skills/dinomem-memory/SKILL.md" ] && [ -f "$TG/.claude/skills/memory-pinning/SKILL.md" ] && [ -f "$TG/.claude/skills/dinomem-generic/config.json" ] && [ -f "$TG/.claude/skills/dinomem-generic/schedules.md" ]'
+t "skills+config installed" '[ -f "$TG/.claude/skills/dinomem-memory/SKILL.md" ] && [ -f "$TG/.claude/skills/ruminate-bootstrap/SKILL.md" ] && [ -f "$TG/.claude/skills/memory-pinning/SKILL.md" ] && [ -f "$TG/.claude/skills/dinomem-generic/config.json" ] && [ -f "$TG/.claude/skills/dinomem-generic/schedules.md" ]'
 t "config harness generic" 'python3 -c "import json,sys; c=json.load(open(sys.argv[1])); assert c[\"harness\"]==\"generic\" and c[\"mode\"]==\"local\"" "$TG/.claude/skills/dinomem-generic/config.json"'
 t "instruction block + original kept + backup" 'grep -q "BEGIN dinomem-generic-adapter" "$TG/CLAUDE.md" && grep -q "keep me" "$TG/CLAUDE.md" && ls "$TG"/CLAUDE.md.bak.* >/dev/null 2>&1'
 t "verify passes" 'bash "$GA/verify.sh" $ARGS >/dev/null'

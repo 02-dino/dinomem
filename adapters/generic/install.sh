@@ -77,7 +77,7 @@ CONFIG_DIR="$SKILLS_DIR/$REPO-generic"
 CONFIG="$CONFIG_DIR/config.json"
 BEGIN="<!-- BEGIN $REPO-generic-adapter -->"
 END="<!-- END $REPO-generic-adapter -->"
-SKILL_NAMES="memory-pinning dinomem-memory"
+SKILL_NAMES="memory-pinning dinomem-memory ruminate-bootstrap"
 
 echo "$REPO generic adapter v$VERSION (any shell-capable harness)"
 echo "  mode:         $MODE"

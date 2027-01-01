@@ -18,7 +18,7 @@ done
 [ -n "$SKILLS_DIR" ] || SKILLS_DIR="$TARGET/skills"
 case "$SKILLS_DIR" in /*) : ;; *) SKILLS_DIR="$TARGET/$SKILLS_DIR" ;; esac
 case "$INSTRUCTIONS" in /*) INSTR="$INSTRUCTIONS" ;; *) INSTR="$TARGET/$INSTRUCTIONS" ;; esac
-for s in memory-pinning dinomem-memory "$REPO-generic"; do
+for s in memory-pinning dinomem-memory ruminate-bootstrap "$REPO-generic"; do
   echo "remove $SKILLS_DIR/$s"
   [ "$DRY_RUN" = 1 ] || rm -rf "$SKILLS_DIR/$s"
 done

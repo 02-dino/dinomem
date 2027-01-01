@@ -5,7 +5,8 @@
   answering about prior work or claiming context is missing.
 - Cold start: check open `_note_*.md` resume_state in the workspace before
   resuming ongoing work; claim a note before editing it.
-- Record facts to memory; govern behavior via AGENTS.md/skills. Pins/notes
-  use the `memory-pinning` skill; see `dinomem-memory` for the full rules.
+- Record facts to memory; govern behavior via AGENTS.md/skills. A checkable
+  rule written a second time becomes a structural check, not duplicate
+  prose. Pins/notes use the `memory-pinning` skill; see `dinomem-memory`.
 - Bulk extraction/review/cleanup jobs stay on the workspace host. This
   adapter never writes MEMORY.md.

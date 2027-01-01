@@ -12,8 +12,32 @@ sometimes). Fall to a root file ONLY when the behavior is always-on and has no t
 Usage (CLI):
   route.py classify        # print the machine-readable decision schema (JSON) for the LLM
   route.py surfaces        # list surfaces + their leaf tool
+  route.py verify <surface> <needle> [--file F]  # confirm a routed write landed
 This tool does NOT write. It emits the schema; the LLM reasons over it, then calls the
 selected leaf tool. Keeping it write-free avoids duplicating any leaf-tool logic.
+
+## STRUCTURAL ENFORCEMENT (checked before every prose surface)
+  structural : a lint, script, test, schema validator, or runtime check that
+           makes the violation fail mechanically -> zero always-on context
+           cost, and it holds in sessions that never read the rule. When a
+           violation is mechanically detectable at write/commit/run time,
+           this is the destination; prose is only a one-line pointer to the
+           check. Two triggers make it mandatory, not optional:
+           (a) SECOND-WRITE TRIGGER: you are about to write the same
+               instruction a second time (it already exists on some surface,
+               or the same correction recurs). A duplicate prose rule is
+               evidence the first copy did not enforce anything; escalate to
+               a check instead of restating it.
+           (b) DURABILITY TEST: ask "would this need to be included in the
+               prompt for a different task or a fresh session to hold?" If
+               yes and the violation is checkable, a prompt/memory/skill
+               body is the wrong home -- it is absent exactly when the other
+               task runs. Land a check that fires without being read.
+           Not structural: judgement calls with no mechanical test (tone,
+           taste, ambiguous intent) -- those stay on the prose surfaces
+           below. Verify by running the check on a violating case (must
+           fail) and a passing case (must pass), then
+           `route.py verify structural <path-to-check>`.
 
 ## SURFACE COST ORDER (cheapest/most-preferred first; root files last)
   cron   : fires on a SCHEDULE only        -> zero always-on context cost
@@ -204,6 +228,8 @@ import re
 import sys
 
 SURFACES = {
+    "structural": {"leaf": "lint/script/test/runtime check (build-quality skill; no auto-apply leaf)",
+                   "skill": "build-quality", "cost": "none (fires mechanically, unread)"},
     "cron":  {"leaf": "tools/cron_tool.py",  "skill": "cron-config",  "cost": "none (schedule-gated)"},
     "hook":  {"leaf": "tools/hook_tool.py",  "skill": "hook-config",  "cost": "none (event-gated)"},
     # memory is a FACT surface, not a behaviour surface: nothing is injected
@@ -219,7 +245,21 @@ SURFACES = {
 
 # Machine-readable decision tree. Ordered list = evaluation order; first match wins.
 SCHEMA = {
-    "cost_order": ["cron", "hook", "memory", "skill", "root"],
+    "cost_order": ["structural", "cron", "hook", "memory", "skill", "root"],
+    # Evaluated BEFORE the numbered discriminators: a mechanically checkable
+    # violation never becomes prose, whatever trigger it also has. The check
+    # may be wired through a hook/cron/CI, but its destination is the check
+    # itself, not a rule telling the agent to remember.
+    "structural_precheck": {
+        "test": "violation_mechanically_detectable_at_write_commit_or_run_time",
+        "surface": "structural",
+        "destinations": ["lint", "script", "test", "schema validator", "runtime check"],
+        "second_write_trigger": "writing the same instruction a second time (already on a surface, or the same correction recurs) -> mandatory structural escalation; never duplicate the prose rule",
+        "durability_test": "would this need to be included in the prompt for a different task or a fresh session to hold? yes + checkable -> structural; yes + not checkable -> root/skill trigger; no -> memory or one-off",
+        "prose_role": "at most a one-line pointer naming the check; the check carries the enforcement",
+        "not_this_surface": "judgement with no mechanical test (tone, taste, ambiguous intent) stays on cron/hook/memory/skill/root",
+        "verify": "run the check on a violating case (must fail) and a passing case (must pass), then route.py verify structural <path-to-check>",
+    },
     "root_intra_order": ["IDENTITY.md", "SOUL.md", "AGENTS.md"],
     # TOOLS.md retired upstream: a tool spec is a SKILL (discriminator 7), never a root write.
     "retired_root_files": {"TOOLS.md": "OpenClaw retired TOOLS.md (skills define how tools work; doctor --fix archives it). Tool spec -> skill body; WHEN -> one AGENTS.md line."},
@@ -358,6 +398,7 @@ SCHEMA = {
     "verify_contract": {
         "why": "don't-trust-this-session: a behavior is durable ONLY if it landed on an inherited surface. Verify on disk, don't assume.",
         "how": {
+            "structural": "the check file exists (route.py verify structural <path>) AND it was run on a violating case (failed) and a passing case (passed).",
             "cron": "`openclaw cron list --all` shows the new job id / name.",
             "hook": "the hook dir exists under $WS/hooks/<name>/ and `openclaw hooks list` shows it enabled.",
             "skill": "SKILL.md exists under $WS/skills/<name>/ AND its one-line trigger is present in AGENTS.md.",
@@ -464,6 +505,17 @@ def _verify(surface, needle, target_file=None):
         except Exception as e:
             return (127, str(e))
 
+    if surface == "structural":
+        # needle = path to the lint/script/test/runtime check, workspace-
+        # relative or absolute. Existence only: verify never executes the
+        # check (side effects); the violating/passing runs are the caller's
+        # evidence, recorded with the route.
+        path = needle if os.path.isabs(needle) else os.path.join(ws, needle)
+        exists = os.path.isfile(path)
+        return exists, (f"check present: {needle} (now run it on a violating "
+                        "case -- must fail -- and a passing case -- must pass)"
+                        if exists else f"check NOT found: {needle}")
+
     if surface == "cron":
         rc, out = _run(["openclaw", "cron", "list", "--all"])
         if rc == 127:
@@ -524,7 +576,7 @@ def _verify(surface, needle, target_file=None):
         return False, ("'%s' not in any memory/**/*.md — the _pin_/_note_ write did "
                        "not land (don't-trust-this-session: verify on disk)" % needle)
 
-    return False, f"unknown surface '{surface}' (expected cron|hook|memory|skill|root)"
+    return False, f"unknown surface '{surface}' (expected structural|cron|hook|memory|skill|root)"
 
 
 def _dup_scan(path, min_run=5):
@@ -649,6 +701,18 @@ def _validate_action(data):
     if surface not in SURFACES:
         return False, f"unknown surface {surface!r}", None
 
+    if surface == "structural":
+        # A structural fix is code (lint/script/test/runtime check). It has no
+        # leaf writer and is never auto-applied from a proposal: approving
+        # arbitrary argv here would be code execution by proposal. The owner
+        # implements/reviews the check as a normal code change, proves it on
+        # a violating + a passing case, then route.py verify structural.
+        return False, ("structural proposals are not auto-applied: implement "
+                       "the lint/script/test/runtime check as a reviewed code "
+                       "change, run it on a violating case (must fail) and a "
+                       "passing case (must pass), then verify with "
+                       "route.py verify structural <path-to-check>"), None
+
     if surface == "memory":
         rel = (action.get("path") or "").strip()
         base = os.path.basename(rel)
@@ -662,7 +726,7 @@ def _validate_action(data):
         if hdr and not data.get("rule_split_ok"):
             return False, (f"memory proposal carries a rule header {hdr!r}: a rule in "
                            "memory is never loaded when needed. Split it -- rule to "
-                           "cron/hook/skill/root, the fact half stays here -- or set "
+                           "structural/cron/hook/skill/root, the fact half stays here -- or set "
                            "\"rule_split_ok\": true with the reason in the argument"), None
         return True, f"write {rel}", {"kind": "memory", "rel": rel,
                                       "content": action["content"]}
@@ -977,8 +1041,8 @@ def main():
     sub.add_parser("classify")
     sub.add_parser("surfaces")
     v = sub.add_parser("verify", help="confirm a routed write actually landed on its surface (exit 0=present, 1=missing)")
-    v.add_argument("surface", help="cron|hook|memory|skill|root")
-    v.add_argument("needle", help="job name/id, hook/skill dir name, or content substring")
+    v.add_argument("surface", help="structural|cron|hook|memory|skill|root")
+    v.add_argument("needle", help="check path (structural), job name/id, hook/skill dir name, or content substring")
     v.add_argument("--file", dest="file", default=None, help="root target file (AGENTS.md/SOUL.md/IDENTITY.md)")
     ln = sub.add_parser("lint", help="advisory lessons-not-logs check on a drafted rule (exit 0=clean, 1=advisory)")
     ln.add_argument("file", help="path to the draft, or - for stdin")

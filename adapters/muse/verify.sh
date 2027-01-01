@@ -17,7 +17,7 @@ FAIL=0
 pass() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; FAIL=1; }
 
-for s in memory-pinning dinomem-memory; do
+for s in memory-pinning dinomem-memory ruminate-bootstrap; do
   [ -f "$SKILLS_DEST/$s/SKILL.md" ] && pass "skill $s installed" || fail "skill $s missing"
 done
 [ -f "$SKILLS_DEST/$REPO-muse/schedules.md" ] && pass "schedules doc present" || fail "schedules doc missing"

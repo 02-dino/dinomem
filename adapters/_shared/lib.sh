@@ -33,7 +33,7 @@ _dinomem_adapter_setup() {
   CONFIG_NAME="$REPO-$HARNESS_ID"
   BEGIN="<!-- BEGIN $REPO-$HARNESS_ID-adapter -->"
   END="<!-- END $REPO-$HARNESS_ID-adapter -->"
-  SKILL_NAMES="memory-pinning dinomem-memory"
+  SKILL_NAMES="memory-pinning dinomem-memory ruminate-bootstrap"
   DEDICATED_INSTRUCTIONS="${DEDICATED_INSTRUCTIONS:-0}"
   EXTRA_FILES="${EXTRA_FILES:-}"
   VERIFY_KIND="${VERIFY_KIND:-}"

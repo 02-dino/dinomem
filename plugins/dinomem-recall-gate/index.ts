@@ -327,7 +327,7 @@ export default definePluginEntry({
                 `or GOVERN future turns (rule/SOP/routing/trigger/persona)? RECORD -> memory ` +
                 `is correct, just RE-ISSUE and it goes through (this won't fire again this ` +
                 `turn). GOVERN -> run 'tools/route.py classify' and place it on the surface ` +
-                `it names (cron|hook|skill|root) -- a rule in a _pin_ is retrieval-gated, so ` +
+                `it names (structural|cron|hook|skill|root) -- a rule in a _pin_ is retrieval-gated, so ` +
                 `it never loads and the behaviour silently never happens. BOTH -> split them.`,
             };
           }

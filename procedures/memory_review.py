@@ -27,6 +27,25 @@ Deletion at 180 days is handled by cleanup_old_data.py — NOT this script.
 
 Deduplication: .review_tracker.json prevents re-reviewing at same bucket.
 
+MEDITATE (the daily review quality bar):
+An entry survives review only if it clears all three bars:
+- SIGNAL: specific and verifiable (a named fact, decision, preference, or
+  outcome), not generic commentary or a vague prediction.
+- FREQUENCY or IMPACT: it recurs / has been reinforced, OR keeping it would
+  change a future answer, decision, or action. One-off, low-impact entries
+  are pruned even when true.
+- CURRENCY: still accurate, or its invalidation itself carries a lesson
+  worth keeping as an outcome note.
+Anything failing a bar is [noise] and removed. Uncertain entries survive
+only when the impact bar is high if they turn out true.
+
+EARLY EXIT: the deep (LLM) review runs only when at least
+MIN_ACTIONABLE files are due across the workspace. Below that, the run
+logs and exits without LLM calls and without marking anything reviewed;
+due files stay due and accumulate until the threshold is met.
+DINOMEM_REVIEW_MIN_ACTIONABLE tunes the threshold;
+DINOMEM_REVIEW_FORCE=1 bypasses it for a manual run.
+
 BATCHED REVIEW (scale guard):
 To handle large memory collections without overwhelming LLM context, review runs
 in daily batches. Each run processes BATCH_SIZE files, rotating via cursor in
@@ -88,6 +107,13 @@ TERMINAL_BUCKET = 120
 FROZEN_MARKER = "<!-- frozen: true -->"
 
 VERDICT_TAGS = ("[valid]", "[invalidated]", "[uncertain]", "[noise]")
+
+# Meditate early-exit threshold: minimum due files before the deep LLM
+# review is worth its tokens. Env-tunable; 1 effectively disables the exit.
+try:
+    MIN_ACTIONABLE = max(1, int(os.environ.get("DINOMEM_REVIEW_MIN_ACTIONABLE", "3")))
+except (TypeError, ValueError):
+    MIN_ACTIONABLE = 3
 
 
 def is_frozen(filepath):
@@ -165,6 +191,45 @@ def get_file_age(filepath):
         return (today - file_dt).days
     except ValueError:
         return None
+
+
+def _applicable_bucket(age):
+    """Highest review bucket an age qualifies for, or None if not due."""
+    bucket = None
+    for days, _action in AGE_BUCKETS:
+        if age >= days:
+            bucket = days
+    return bucket
+
+
+def _eligible_files(files, tracker):
+    """[(filepath, age, bucket)] for files actually due a deep review:
+    dated, at a review bucket, not frozen, not already reviewed there.
+    This is the actionable count the meditate early exit gates on."""
+    out = []
+    for filepath in files:
+        age = get_file_age(filepath)
+        if age is None:
+            continue
+        bucket = _applicable_bucket(age)
+        if bucket is None:
+            continue
+        if tracker.get(str(filepath), -1) >= bucket:
+            continue
+        if is_frozen(filepath):
+            continue
+        out.append((filepath, age, bucket))
+    return out
+
+
+def _drop_reason(verb, detail):
+    """Fail-open semantic-commit hint (see procedures/commit_reason.py). Cosmetic."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from commit_reason import drop
+        drop(f"{verb}: {detail}")
+    except Exception:
+        pass
 
 
 def _find_openclaw_bin():
@@ -310,13 +375,17 @@ Memory file content:
 
 Instructions:
 1. For each entry, classify it:
-   - [valid] — still accurate and useful. Keep the original text.
-   - [invalidated] — wrong, expired, or the opposite happened. Keep the original text and add a brief outcome note.
-   - [uncertain] — cannot verify. Keep as [uncertain] with original text.
-   - [noise] — low-signal, vague, no actionable insight, or just chitchat. REMOVE it (do not include in output).
+   - [valid] — clears the quality bar below and is still accurate. Keep the original text.
+   - [invalidated] — wrong, expired, or the opposite happened, AND the outcome carries a lesson. Keep the original text and add a brief outcome note.
+   - [uncertain] — cannot verify, but high-impact if true. Keep as [uncertain] with original text.
+   - [noise] — fails the quality bar. REMOVE it (do not include in output).
 
-2. Be AGGRESSIVE about noise removal. If an entry would not help this assistant do its job or answer a future question, remove it.
-   Examples of noise: generic commentary, vague predictions without specifics, restatements of known facts without new insight, social chat, "interesting" observations that don't affect decisions.
+2. THE QUALITY BAR (meditate): an entry survives only if it clears all three:
+   - SIGNAL: specific and verifiable — a named fact, decision, preference, or outcome. Generic commentary and vague predictions fail.
+   - FREQUENCY or IMPACT: it recurs or has been reinforced, OR keeping it would change a future answer, decision, or action. A one-off, low-impact entry is pruned even when true.
+   - CURRENCY: still accurate, or its invalidation teaches something. An expired entry with no lesson is noise, not [invalidated].
+   Be AGGRESSIVE: when in doubt between [valid] and [noise], choose [noise] unless the impact of losing it is concrete.
+   Examples of noise: generic commentary, vague predictions without specifics, restatements of known facts without new insight, social chat, "interesting" observations that don't affect decisions, one-off details nothing will ever act on.
 
 3. If ALL entries are redundant or noise, return exactly: ALL_REDUNDANT
 
@@ -463,15 +532,51 @@ def review():
         offset = 0
         cursor["cycle"] = cursor.get("cycle", 0) + 1
 
+    # Meditate early exit: count actionable (due) files across the whole
+    # workspace, not just this batch slice. Below MIN_ACTIONABLE the deep
+    # LLM review is skipped entirely -- no LLM calls, nothing marked
+    # reviewed, cursor not advanced -- so due files accumulate until a run
+    # is worth its tokens. A manual run bypasses with DINOMEM_REVIEW_FORCE=1.
+    eligible_all = _eligible_files(all_md_files, tracker)
+    force = os.environ.get("DINOMEM_REVIEW_FORCE", "") == "1"
+    if len(eligible_all) < MIN_ACTIONABLE and not force:
+        cursor["offset"] = offset
+        save_cursor(cursor)
+        summary = (
+            f"\n=== MEMORY REVIEW REPORT ({today_display}) ===\n\n"
+            f"Meditate early exit: {len(eligible_all)} actionable file(s) due, "
+            f"below the {MIN_ACTIONABLE} minimum -- deep review skipped, "
+            f"nothing marked reviewed. Due files accumulate for a later run "
+            f"(DINOMEM_REVIEW_FORCE=1 overrides).\n"
+        )
+        print(summary)
+        with open(REPORT_LOG, "a", encoding="utf-8") as f:
+            f.write(summary + "\n")
+        return summary
+
     md_files = all_md_files[offset:offset + batch_size]
     cursor["offset"] = offset + len(md_files)
     save_cursor(cursor)
 
-    print(f"Batched review: {len(md_files)}/{total} files (offset {offset}, batch_size {batch_size}, cycle {cursor['cycle']})")
+    slice_paths = set(md_files)
+    eligible = [e for e in eligible_all if e[0] in slice_paths]
+    if len(eligible) < MIN_ACTIONABLE:
+        # The workspace has enough due work but this slice does not; pull
+        # due files forward so the run still clears the threshold instead
+        # of reviewing a near-empty batch.
+        for entry in eligible_all:
+            if len(eligible) >= MIN_ACTIONABLE:
+                break
+            if entry[0] not in slice_paths:
+                eligible.append(entry)
+    eligible_by_path = {fp: (age, bucket) for fp, age, bucket in eligible}
+    due_files = [fp for fp, _age, _bucket in eligible]
+
+    print(f"Batched review: {len(due_files)} due in batch of {len(md_files)}/{total} files (offset {offset}, batch_size {batch_size}, cycle {cursor['cycle']})")
 
     # Embedding pre-filter: prioritize files with similar neighbors
-    priority_files, isolated_files = prefilter_batch(md_files)
-    tei_active = not (priority_files == md_files and not isolated_files)
+    priority_files, isolated_files = prefilter_batch(due_files)
+    tei_active = not (priority_files == due_files and not isolated_files)
     if tei_active:
         print(f"Pre-filter: {len(priority_files)} priority (similar neighbors), {len(isolated_files)} isolated")
     else:
@@ -499,32 +604,8 @@ def review():
     files_frozen = 0
 
     for filepath in ordered_files:
-        age = get_file_age(filepath)
-        if age is None:
-            continue
-
-        # FROZEN files graduated out of scheduled review — skip forever.
-        if is_frozen(filepath):
-            continue
-
+        age, applicable_bucket = eligible_by_path[filepath]
         file_key = str(filepath)
-
-        # Find highest applicable bucket
-        applicable_bucket = None
-        applicable_action = None
-        for days, action in AGE_BUCKETS:
-            if age >= days:
-                applicable_bucket = days
-                applicable_action = action
-
-        if applicable_bucket is None:
-            continue
-
-        # Deduplication: skip if already reviewed at this bucket or higher
-        if file_key in tracker:
-            last_reviewed = tracker[file_key]
-            if last_reviewed >= applicable_bucket:
-                continue
 
         # Full review with LLM
         llm_output = review_file_with_llm(filepath, age)
@@ -532,7 +613,7 @@ def review():
         if llm_output is None:
             files_failed += 1
             all_changes.append(f"FAILED: {filepath.name} (LLM call failed)")
-            # Don't record in tracker — retry next run
+            # Don't record in tracker -- retry next run
             continue
 
         if llm_output.strip() == "ALL_REDUNDANT":
@@ -568,7 +649,7 @@ def review():
             if graduate:
                 files_frozen += 1
                 _drop_reason("memory", f"graduate {filepath.name} (all-valid @ {applicable_bucket}d)")
-                all_changes.append(f"FROZEN: {filepath.name} (age {age}d, all [valid] @ {applicable_bucket}d — graduated, immortal)")
+                all_changes.append(f"FROZEN: {filepath.name} (age {age}d, all [valid] @ {applicable_bucket}d -- graduated, immortal)")
             else:
                 all_changes.append(f"REVIEWED: {filepath.name} (age {age}d)")
         except Exception as e:

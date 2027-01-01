@@ -56,7 +56,7 @@ CONFIG="$CONFIG_DIR/config.json"
 AGENTS="$MUSE_HOME/AGENTS.md"
 BEGIN="<!-- BEGIN $REPO-muse-adapter -->"
 END="<!-- END $REPO-muse-adapter -->"
-SKILL_NAMES="memory-pinning dinomem-memory"
+SKILL_NAMES="memory-pinning dinomem-memory ruminate-bootstrap"
 
 echo "$REPO Muse adapter v$VERSION"
 echo "  mode:      $MODE"
