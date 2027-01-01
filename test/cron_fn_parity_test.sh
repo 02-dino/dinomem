@@ -3,19 +3,19 @@
 #
 # upsert_cron is hand-maintained in TWO installers: dinomem base
 # (scripts/install.sh) and dinomem-neuron (scripts/install.sh). They must stay
-# logically identical or a one-sided edit silently reintroduces the
-# duplicate-on-upgrade bug in only one layer. This test extracts both function
-# bodies and asserts they are identical AFTER removing the ONE sanctioned
-# difference: base carries `DRY_RUN`/plan guard lines that neuron omits.
+# EXACTLY identical or a one-sided edit silently reintroduces a cron bug
+# (duplicate-on-upgrade, foreign-line adoption, empty-crontab wipe) in only
+# one layer. This test extracts both function bodies and asserts byte
+# equality. The canonical copy is dinomem base; port it verbatim to neuron.
 #
 # If this fails: you edited one copy and not the other. Port the change.
 #
-# Locating neuron: env DINOMEM_NEURON_INSTALL overrides; else try common paths.
+# Locating the sibling: env DINOMEM_NEURON_INSTALL overrides; else try common paths.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASE_SH="$HERE/../scripts/install.sh"
 
-find_neuron() {
+find_sibling() {
   [ -n "${DINOMEM_NEURON_INSTALL:-}" ] && { echo "$DINOMEM_NEURON_INSTALL"; return; }
   local c
   for c in \
@@ -27,12 +27,9 @@ find_neuron() {
   done
   echo ""
 }
-NEURON_SH="$(find_neuron)"
+NEURON_SH="$(find_sibling)"
 
 extract(){ awk '/^upsert_cron\(\) \{/{f=1} f{print} f&&/^}$/{exit}' "$1"; }
-# Strip the sanctioned base-only lines (DRY_RUN guards + the plan-branch comment)
-# so we compare the CORE dedup/adoption logic only.
-canon(){ extract "$1" | grep -vE 'DRY_RUN|Content differs — replace \(only'; }
 
 fail=0
 [ -f "$BASE_SH" ] || { echo "SKIP: base install.sh not found ($BASE_SH)"; exit 0; }
@@ -45,11 +42,11 @@ for f in "$BASE_SH" "$NEURON_SH"; do
   n=$(extract "$f" | grep -cE 'dinomem-managed|dino_sig'); [ "${n:-0}" -ge 2 ] || { echo "FAIL: $f upsert_cron missing tag/adoption logic"; fail=1; }
 done
 
-if diff <(canon "$BASE_SH") <(canon "$NEURON_SH") >/dev/null; then
-  echo "ok: upsert_cron core logic IDENTICAL across base + neuron (no drift)"
+if diff <(extract "$BASE_SH") <(extract "$NEURON_SH") >/dev/null; then
+  echo "ok: upsert_cron IDENTICAL across base + neuron (no drift)"
 else
   echo "FAIL: upsert_cron DRIFTED between base and neuron:"
-  diff <(canon "$BASE_SH") <(canon "$NEURON_SH") | sed 's/^/    /'
+  diff <(extract "$BASE_SH") <(extract "$NEURON_SH") | sed 's/^/    /'
   fail=1
 fi
 
