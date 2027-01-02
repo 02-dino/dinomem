@@ -17,3 +17,6 @@
   ephemeral harness timers. Bulk extraction/review/cleanup stays on the
   workspace host. This adapter never writes MEMORY.md.
 - The SDK package has no hard dependency: `dinomem_openai_agents` imports with stdlib only and uses `agents.function_tool`/`RunHooks` when `openai-agents` is installed. Owner gating is explicit — `make_tools(owner=False)` returns no corpus tools.
+- Autonomy: routine memory ops auto-apply by default
+  (`DINOMEM_AUTO_APPLY=1`); approval only for structural/cron/hook changes,
+  irreversible deletion of user-authored content, sending, or spending.

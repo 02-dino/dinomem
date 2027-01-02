@@ -19,3 +19,9 @@ stays on the workspace host under its existing scheduler.
 
 Create these on the workspace host, pointing at the workspace in
 `config.json`.
+
+Autonomy: routine memory operations (extraction, review, dedup, cleanup,
+self-improvement memory/skill/root proposals, skill archives) auto-apply by
+default (`DINOMEM_AUTO_APPLY=1`, cap `DINOMEM_AUTO_APPLY_MAX=5`); structural,
+cron, and hook changes wait for owner approval. Report state changes after;
+no per-run approval is needed.

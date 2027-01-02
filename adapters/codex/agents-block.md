@@ -17,3 +17,6 @@
   ephemeral harness timers. Bulk extraction/review/cleanup stays on the
   workspace host. This adapter never writes MEMORY.md.
 - Codex config lives in `~/.codex/config.toml` — this adapter never patches it. Keep the dinomem block short: Codex caps combined AGENTS.md size (`project_doc_max_bytes`, default 32 KiB).
+- Autonomy: routine memory ops auto-apply by default
+  (`DINOMEM_AUTO_APPLY=1`); approval only for structural/cron/hook changes,
+  irreversible deletion of user-authored content, sending, or spending.

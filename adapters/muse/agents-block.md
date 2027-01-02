@@ -10,3 +10,6 @@
   prose. Pins/notes use the `memory-pinning` skill; see `dinomem-memory`.
 - Bulk extraction/review/cleanup jobs stay on the workspace host. This
   adapter never writes MEMORY.md.
+- Autonomy: routine memory ops auto-apply by default
+  (`DINOMEM_AUTO_APPLY=1`); approval only for structural/cron/hook changes,
+  irreversible deletion of user-authored content, sending, or spending.

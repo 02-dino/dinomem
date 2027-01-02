@@ -628,6 +628,32 @@ def _dup_scan(path, min_run=5):
                    "floor). Heuristic; confirm it's real before refactoring."
                    % (a+1, a+length, b+1, b+length, length))
 
+# ── Autonomy policy ──────────────────────────────────────────────────────────
+# Routine, reversible surfaces auto-apply by default (DINOMEM_AUTO_APPLY=1):
+# memory pins/notes, skill writes/archives (archive is a move, never a delete),
+# and root-file rules through config_tool's guards. Every apply still passes
+# _validate_action + the leaf writer's own guards/caps/forbidden targets, is
+# capped per run, never overwrites an existing different memory file, and is
+# audit-logged (kb/route_log + the proposal record). Git-autosnapshot makes
+# each write byte-exact reversible. Approval remains for consequential or
+# runtime-mutating surfaces: structural (code), cron and hook (they run).
+# DINOMEM_AUTO_APPLY=0 restores proposal-only behaviour for every surface.
+AUTO_APPLY_SURFACES = ("memory", "skill", "root")
+GATED_SURFACES = ("structural", "cron", "hook")
+
+
+def _auto_apply_enabled():
+    return os.environ.get("DINOMEM_AUTO_APPLY", "1").strip().lower() not in (
+        "0", "false", "no", "off")
+
+
+def _auto_apply_max():
+    try:
+        return max(1, int(os.environ.get("DINOMEM_AUTO_APPLY_MAX", "5")))
+    except ValueError:
+        return 5
+
+
 # ── L3: the approval gate ────────────────────────────────────────────────────
 # A pending proposal is AUTHORED BY A MODEL, so it is DATA, never intent. If
 # `approve` simply ran whatever argv the file carried, anything able to write
@@ -722,6 +748,15 @@ def _validate_action(data):
             return False, f"memory file must be _pin_*.md or _note_*.md, got {base!r}", None
         if not (action.get("content") or "").strip():
             return False, "memory proposal carries no content", None
+        target = os.path.join(_workspace_dir(), rel)
+        if os.path.isfile(target):
+            with open(target, encoding="utf-8", errors="replace") as fh:
+                if fh.read() == action["content"]:
+                    return True, f"already present: {rel}", {
+                        "kind": "memory", "rel": rel,
+                        "content": action["content"], "dedupe": True}
+            return False, (f"{rel} already exists with different content; "
+                           "never overwrite an existing memory file"), None
         hdr = _memory_rule_header(action.get("content"))
         if hdr and not data.get("rule_split_ok"):
             return False, (f"memory proposal carries a rule header {hdr!r}: a rule in "
@@ -934,7 +969,9 @@ def _op_pending(as_json=False, show_all=False):
             # NOTHING on a channel that has them disabled, leaving an owner
             # staring at an instruction to press a control that is not there),
             # while a sentence degrades to a sentence everywhere.
-            print("\nor just ask by number (\"approve 2\") -- same commands, same gate.")
+            print("\nRoutine surfaces auto-apply by default; what is listed here is gated "
+                  "(structural/cron/hook), invalid, or auto-apply is off. "
+                  "Ask by number (\"approve 2\") to apply one anyway.")
         if closed:
             # Named, not hidden: an owner who remembers filing six proposals
             # must be able to see that the missing ones were settled rather
@@ -972,20 +1009,24 @@ def _op_diff(pid):
     return 0 if ok else 1
 
 
-def _op_approve(pid):
-    """Apply a proposal THROUGH the existing leaf writer (never a new path)."""
+def _apply_proposal(path, data, actor="owner"):
+    """Apply one validated proposal through its leaf writer. -> (rc, out)."""
     import subprocess
-    path, data = _pending_find(pid)
-    if not path:
-        print(f"no pending proposal {pid!r}", file=sys.stderr)
-        return 1
     if data.get("status") == "approved":
-        print(f"{data['id']} already approved", file=sys.stderr)
-        return 1
+        return 1, f"{data['id']} already approved"
     ok, detail, plan = _validate_action(data)
     if not ok:
-        print(json.dumps({"ok": False, "error": detail}, indent=2), file=sys.stderr)
-        return 1
+        # Record the refusal so auto-apply does not retry it every run;
+        # status stays visible in `pending` for owner review/fix.
+        data["status"] = "failed"
+        data["applied_by"] = actor
+        data["apply_output"] = detail[-2000:]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=2)
+        _route_log("auto_apply" if actor == "auto" else "approve",
+                   surface=data.get("surface"), needle=data.get("id"),
+                   ok=False, extra={"actor": actor, "error": detail[:200]})
+        return 1, json.dumps({"ok": False, "error": detail}, indent=2)
 
     if plan["kind"] == "archive":
         import shutil
@@ -1000,25 +1041,85 @@ def _op_approve(pid):
         rc = 0
     elif plan["kind"] == "memory":
         target = os.path.join(_workspace_dir(), plan["rel"])
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        with open(target, "w", encoding="utf-8") as fh:
-            fh.write(plan["content"])
-        out, rc = f"wrote {plan['rel']}", 0
+        if plan.get("dedupe"):
+            out, rc = f"already present (dedupe, no write): {plan['rel']}", 0
+        else:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "w", encoding="utf-8") as fh:
+                fh.write(plan["content"])
+            out, rc = f"wrote {plan['rel']}", 0
     else:
         proc = subprocess.run(plan["cmd"], capture_output=True, text=True, timeout=120)
         out, rc = (proc.stdout or "") + (proc.stderr or ""), proc.returncode
 
     data["status"] = "approved" if rc == 0 else "failed"
     data["applied_at"] = int(__import__("time").time())
+    data["applied_by"] = actor
     data["apply_output"] = out[-2000:]
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2)
-    _route_log("approve", surface=data.get("surface"), needle=data.get("id"), ok=(rc == 0))
-    print(out.strip() or detail)
+    _route_log("auto_apply" if actor == "auto" else "approve",
+               surface=data.get("surface"), needle=data.get("id"),
+               ok=(rc == 0), extra={"actor": actor})
+    return rc, out.strip() or detail
+
+
+def _op_approve(pid):
+    """Apply a proposal THROUGH the existing leaf writer (never a new path)."""
+    path, data = _pending_find(pid)
+    if not path:
+        print(f"no pending proposal {pid!r}", file=sys.stderr)
+        return 1
+    rc, out = _apply_proposal(path, data, actor="owner")
+    print(out, file=sys.stderr if rc else sys.stdout)
     if rc == 0:
         print(f"\nAPPROVED {data['id']} -> {data.get('surface')}. "
               "Now VERIFY it landed: route.py verify <surface> <needle> [--file F]")
-    return 0 if rc == 0 else 1
+    return rc
+
+
+def _op_auto_apply(max_n=None, as_json=False):
+    """Auto-apply routine pending proposals; gated surfaces stay pending.
+
+    Default-on (DINOMEM_AUTO_APPLY=1). Caps applies per run
+    (DINOMEM_AUTO_APPLY_MAX, default 5); invalid or gated proposals are left
+    pending with their reason, never guessed at."""
+    if not _auto_apply_enabled():
+        msg = {"ok": True, "enabled": False, "applied": [], "gated": [],
+               "reason": "DINOMEM_AUTO_APPLY=0"}
+        print(json.dumps(msg, indent=2) if as_json
+              else "auto-apply disabled (DINOMEM_AUTO_APPLY=0); proposals stay pending")
+        return 0
+    cap = max_n if max_n else _auto_apply_max()
+    applied, gated, failed = [], [], []
+    for path, data in _pending_items():
+        if data.get("status", "pending") != "pending":
+            continue  # failed stays for owner review; auto never retries blind
+        surface = (data.get("surface") or "").strip().lower()
+        if surface not in AUTO_APPLY_SURFACES:
+            gated.append({"id": data["id"], "surface": surface,
+                          "reason": "consequential/runtime surface; owner approval"})
+            continue
+        if len(applied) >= cap:
+            gated.append({"id": data["id"], "surface": surface,
+                          "reason": f"per-run cap {cap} reached"})
+            continue
+        rc, out = _apply_proposal(path, data, actor="auto")
+        row = {"id": data["id"], "surface": surface, "output": out[-500:]}
+        (applied if rc == 0 else failed).append(row)
+    result = {"ok": not failed, "enabled": True, "applied": applied,
+              "gated": gated, "failed": failed}
+    if as_json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(f"auto-applied: {len(applied)}")
+        for r in applied:
+            print(f"  applied [{r['surface']}] {r['id']}")
+        for r in gated:
+            print(f"  gated   [{r['surface']}] {r['id']} ({r['reason']})")
+        for r in failed:
+            print(f"  failed  [{r['surface']}] {r['id']}: {r['output']}")
+    return 0 if not failed else 1
 
 
 def _op_reject(pid, why=""):
@@ -1047,12 +1148,15 @@ def main():
     ln = sub.add_parser("lint", help="advisory lessons-not-logs check on a drafted rule (exit 0=clean, 1=advisory)")
     ln.add_argument("file", help="path to the draft, or - for stdin")
     ln.add_argument("--json", dest="as_json", action="store_true")
-    pend = sub.add_parser("pending", help="list proposals awaiting owner approval (L3 gate)")
+    pend = sub.add_parser("pending", help="list proposals still pending (gated surfaces, or auto-apply off)")
     pend.add_argument("--json", dest="as_json", action="store_true")
     pend.add_argument("--all", dest="show_all", action="store_true",
                       help="include already-approved/rejected proposals (audit view)")
     df = sub.add_parser("diff", help="show a proposal's argument + EXACTLY what would run")
     df.add_argument("id", help="proposal id (prefix ok)")
+    aa = sub.add_parser("auto-apply", help="auto-apply routine pending proposals (memory/skill/root; default-on, DINOMEM_AUTO_APPLY=0 disables)")
+    aa.add_argument("--max", type=int, default=None, help="cap applies this run (default DINOMEM_AUTO_APPLY_MAX or 5)")
+    aa.add_argument("--json", dest="as_json", action="store_true")
     ap_ = sub.add_parser("approve", help="apply a proposal THROUGH its existing leaf writer")
     ap_.add_argument("id", help="proposal id (prefix ok)")
     rj = sub.add_parser("reject", help="drop a proposal")
@@ -1068,6 +1172,8 @@ def main():
         raise SystemExit(_op_pending(args.as_json, args.show_all))
     elif args.cmd == "diff":
         raise SystemExit(_op_diff(args.id))
+    elif args.cmd == "auto-apply":
+        raise SystemExit(_op_auto_apply(args.max, args.as_json))
     elif args.cmd == "approve":
         raise SystemExit(_op_approve(args.id))
     elif args.cmd == "reject":

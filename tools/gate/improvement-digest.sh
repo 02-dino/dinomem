@@ -10,9 +10,9 @@
 # and the queue silently grows -- which is how a review gate stops being read.
 # This is the catch-up: it re-surfaces whatever is still unanswered.
 #
-# It also runs the skill curator first, because an archive proposal is reviewed
-# through the same gate and should ride the same weekly message rather than
-# interrupt a working day on its own.
+# It also runs the skill curator first, then auto-applies routine proposals
+# (memory/skill/root, reversible; DINOMEM_AUTO_APPLY=0 disables). Only gated
+# proposals (structural/cron/hook) or an auto-apply summary reach the owner.
 set -eu
 
 ws="${1:-${DINOMEM_WORKSPACE:-}}"
@@ -26,9 +26,19 @@ export DINOMEM_WORKSPACE="$ws"
 #    unreadable cron list -> proposes nothing), so it is safe to run blind.
 "$py" "$ws/procedures/skill_curator.py" propose >/dev/null 2>&1 || true
 
-# 2. Anything still awaiting a decision? rc!=0 means the queue is empty.
-pending=$("$py" "$ws/tools/route.py" pending 2>/dev/null) || exit 0
-[ -n "$pending" ] || exit 0
+# 2. Auto-apply routine proposals (default-on). Capture the summary; a run
+#    that applied something is a state change worth one line, silence else.
+applied=$("$py" "$ws/tools/route.py" auto-apply 2>/dev/null) || true
+applied_n=$(printf '%s\n' "$applied" | sed -n 's/^auto-applied: //p' | head -n 1)
+
+# 3. Anything gated still awaiting a decision? rc!=0 means the queue is empty.
+pending=$("$py" "$ws/tools/route.py" pending 2>/dev/null) || pending=""
+if [ -z "$pending" ]; then
+  if [ -n "$applied_n" ] && [ "$applied_n" != "0" ]; then
+    printf '[auto-improve] Auto-applied %s routine proposal(s); nothing needs your decision.\n\n%s\n' "$applied_n" "$applied"
+  fi
+  exit 0
+fi
 
 # Deliberately language-NEUTRAL scaffolding. Owner-facing PROSE is written by
 # the model (the skill tells it to match the owner's own language, read from the
@@ -37,9 +47,10 @@ pending=$("$py" "$ws/tools/route.py" pending 2>/dev/null) || exit 0
 # `route.py pending` already prints its own command hints, so this adds only
 # what it cannot know: that nothing has happened yet and a no is a valid answer.
 cat <<EOF
-[auto-improve] Proposals are waiting for your decision.
+[auto-improve] Gated proposals are waiting for your decision.
 
 $pending
 
-Nothing changes until you approve. Rejecting is useful signal, not a failure.
+Routine proposals auto-apply; these are structural/cron/hook (or auto-apply
+is off), so nothing here changes until you approve.
 EOF

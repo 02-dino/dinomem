@@ -6,6 +6,19 @@ Not patched automatically — skipping these hurts cost, performance, response s
 
 ---
 
+## Autonomy
+
+Routine memory operations auto-apply by default; approval covers structural
+code changes and cron/hook runtime surfaces, plus one-shot manual commands
+(ruminate bootstrap, pre-filled-memory migrator).
+
+```bash
+export DINOMEM_AUTO_APPLY=1      # default; 0 = proposal-only
+export DINOMEM_AUTO_APPLY_MAX=5  # max auto-applies per run
+```
+
+---
+
 ## Compaction tuning
 
 **`reserveTokens`** — **leave it at the default `20000` unless you have measured a reason not to.**

@@ -17,3 +17,6 @@
   ephemeral harness timers. Bulk extraction/review/cleanup stays on the
   workspace host. This adapter never writes MEMORY.md.
 - Hermes has native persistent memory and its own cron scheduler. Native memory stays Hermes-owned (this adapter never writes it); dinomem bulk/judgment jobs stay on the workspace host under one operator — do not duplicate them into Hermes cron.
+- Autonomy: routine memory ops auto-apply by default
+  (`DINOMEM_AUTO_APPLY=1`); approval only for structural/cron/hook changes,
+  irreversible deletion of user-authored content, sending, or spending.

@@ -6,11 +6,11 @@ WHY THIS EXISTS: once an agent can create its own skills, the library grows and
 nothing ever removes anything. Narrow near-duplicates pile up, every one of them
 costs catalog tokens on every turn, and the useful skills get harder to find.
 
-WHAT IT DOES NOT DO: it never archives anything. It emits an archive PROPOSAL,
-with its argument and its numbers, into the SAME pending queue the owner already
-reviews (`route.py pending|diff|approve|reject`). Owner ruling 2026-10-22: a
-skill may only ever be archived by an explicit human approval. Archiving is also
-reversible by construction (move into skills/.archive/, never delete).
+WHAT IT DOES: it emits an archive proposal, with its argument and numbers,
+into the pending queue. Archiving is reversible by construction (move into
+skills/.archive/, never delete), so the weekly digest auto-applies it through
+`route.py auto-apply` by default (`DINOMEM_AUTO_APPLY=0` keeps it
+proposal-only for owner review via `route.py pending|diff|approve|reject`).
 
 EXCLUSIONS (a skill is MANAGED and therefore untouchable when any holds):
   1. it ships with dinomem base      (github/dinomem/skills/)
@@ -269,7 +269,7 @@ def emit(proposals):
     for prop in proposals:
         target = PENDING_DIR / f"{prop['id']}.json"
         if target.exists():
-            continue  # already awaiting the owner; never nag twice
+            continue  # already filed; never duplicate
         target.write_text(json.dumps(prop, ensure_ascii=False, indent=2),
                           encoding="utf-8")
         written += 1
@@ -278,7 +278,7 @@ def emit(proposals):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="L4 skill curator (zero-LLM). Proposes archives; never archives.")
+        description="L4 skill curator (zero-LLM). Files reversible archive proposals; auto-applied by default.")
     ap.add_argument("op", choices=["report", "propose"])
     ap.add_argument("--json", dest="as_json", action="store_true")
     args = ap.parse_args()
@@ -325,7 +325,7 @@ def main():
         for p in proposals:
             print(f"  [{p['id']}] {p['title']}")
         if written:
-            print("\nreview: route.py pending | route.py diff <id> | route.py approve <id>")
+            print("\nauto-apply: route.py auto-apply (default-on) | review: route.py pending")
     return 0 if written else 1
 
 

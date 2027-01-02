@@ -57,8 +57,8 @@ Most systems inject everything into context, or retrieve blindly. dinomem gives 
 - **Memory pinning** — tell your agent "remember this" and it saves a permanent `_pin_*.md`, protected from all cleanup. For todos and reminders, `_note_*.md` — auto-deleted once resolved.
 - **Memory cleanup (meditate)** — daily dedup + daily batched LLM review keeps memory lean. An entry survives review only if it is high-signal, recurring or high-impact, and current; below 3 actionable files the deep review early-exits and spends no LLM tokens. See [Meditate](#meditate-daily-review).
 - **Agent self-configuration** — tell your agent to change its tone, add a tool, or set a rule — it writes to the right file automatically.
-- **Procedural self-improvement** *(owner-gated)* — the agent notices its own lessons and drafts them, but can never ship one. A **zero-LLM detector** reads archived sessions for three structural signals (retrying one target with near-identical arguments, a varied multi-step workflow, a user correction the agent then acted on) and extracts a ≤6 KB excerpt — measured 58× smaller than the raw spans, which run past a context window. One model turn per day judges whether a real lesson exists (dropping is the expected majority outcome), routes it through the same arbiter as a manual change (`structural | cron | hook | memory | skill | root`), and writes a **proposal** to `kb/improvement_pending/`. Nothing lands until you run `route.py approve`, and approval replays through the existing leaf writers — so every guard, cap, and forbidden-target rule still applies (a structural proposal is the exception: it is implemented as a reviewed code change, never auto-applied). First run on an existing install is **silent by design**: it seeds the watermark and skips old history, because a proposal you cannot remember is a proposal you cannot judge.
-- **Skill curator** *(proposes only)* — agent-created skills accumulate and nothing ever removes them. The curator tracks real usage (derived from the same archives — no new instrumentation), and for a skill unused past the threshold it files an **archive proposal with its numbers**, never an archive. Skills shipped by dinomem/neuron, referenced by any cron job (including disabled ones), or pinned are excluded. Approval **moves** the skill to `skills/.archive/` and prints the one-line restore command — it is never deleted.
+- **Procedural self-improvement** *(auto-applying)* — the agent notices its own lessons and ships routine ones itself. A **zero-LLM detector** reads archived sessions for three structural signals (retrying one target with near-identical arguments, a varied multi-step workflow, a user correction the agent then acted on) and extracts a ≤6 KB excerpt — measured 58× smaller than the raw spans, which run past a context window. One model turn per day judges whether a real lesson exists (dropping is the expected majority outcome), routes it through the same arbiter as a manual change (`structural | cron | hook | memory | skill | root`), and writes a proposal to `kb/improvement_pending/`. Memory, skill, and root proposals then **auto-apply by default** through the existing leaf writers — every guard, cap, dedupe, and forbidden-target rule still applies, each apply is audit-logged, and git-autosnapshot makes it byte-exact reversible. Structural (code), cron, and hook proposals are consequential/runtime-mutating and wait for `route.py approve`. `DINOMEM_AUTO_APPLY=0` makes every surface proposal-only. First run on an existing install is **silent by design**: it seeds the watermark and skips old history.
+- **Skill curator** *(auto-archiving, reversible)* — agent-created skills accumulate and nothing ever removes them. The curator tracks real usage (derived from the same archives — no new instrumentation), and for a skill unused past the threshold it files an archive proposal with its numbers; the weekly digest auto-applies it by **moving** the skill to `skills/.archive/` (never deleting; restore is one `mv`). Skills shipped by dinomem/neuron, referenced by any cron job (including disabled ones), or pinned are excluded. `DINOMEM_AUTO_APPLY=0` keeps archives proposal-only.
 - **Intent routing for scheduling & automation** — the same detect-intent-then-safe-write pattern extends to cron jobs ("remind me…", "every day at 9…") and event hooks ("whenever a message comes in…"). Cost-tiered so cheap deterministic work never wakes an LLM, and applied only through native `openclaw` surfaces — never by hand-editing `openclaw.json`.
 - **Weekly snapshot backup** — memory, config, and root files backed up automatically. Keep-3 rotation, never clutters disk. Restore anytime via `workspace_backup.py`.
 - **Git-versioned memory** *(on by default, isolated)* — a lightweight timer git-snapshots your memory + config every 15 min into a **separate store** (`.dinomem-snap.git`) that never touches your own repo, so any file is byte-exact reversible after a bad edit, dedup, or merge. Git also doubles as a **live signal** — cleanup reads *last-touched* / *commit-count* to protect recently-reinforced memories and print a one-command undo. Fail-open, disk-aware self-cleanup; opt out with `--no-git-snapshot`. See [git-versioned memory](#git-versioned-memory-git-autosnapshot).
@@ -701,9 +701,30 @@ MEMORY.md                       # Searchable index (auto-generated, do not edit)
 | Daily 5:00 UTC | `memory_cleanup.py` | Dedup memory files |
 | Weekly Sun 2:00 UTC | `workspace_backup.py` | Snapshot backup (keep 3) |
 | Daily 5:30 UTC | `memory_review.py` | Meditate review — batched, full cycle ~7 days, early-exits below 3 actionable files |
-| Every 15 min *(gate tick)* | `check_improvement.sh` | Zero-LLM scan for lesson candidates (stale ones expire after 14 days); dispatches the **Auto Improve** worker at most **once a day**, which handles up to **5** candidates and posts one message to the agent's group only when it wrote a proposal |
+| Every 15 min *(gate tick)* | `check_improvement.sh` | Zero-LLM scan for lesson candidates (stale ones expire after 14 days); dispatches the **Auto Improve** worker at most **once a day**, which handles up to **5** candidates, auto-applies routine proposals, and posts one message only when it wrote a proposal |
 | Every 15 min *(gate tick)* | `check_stalls.sh` -> `stall_watch.py` | Zero-LLM scan of the session store for spawned subagents that **died** (failed / timeout / ghost after a gateway restart) and that nothing picked up; dispatches the **Stall Rescuer** worker once per genuine stall to release the dead claim and respawn one worker with the lesson |
-| Mondays 9:00 UTC | `gate/improvement-digest.sh` | Runs the skill curator, then messages you **only if** a proposal is waiting |
+| Mondays 9:00 UTC | `gate/improvement-digest.sh` | Runs the skill curator, auto-applies routine proposals (incl. skill archives), then messages you only on a state change: applied summary and/or gated proposals waiting |
+
+---
+
+## Autonomy defaults
+
+Routine memory operations run and apply on their own; no owner touch is
+needed. Approval is reserved for consequential or runtime-mutating actions.
+
+| Operation | Default | Safety gates |
+|---|---|---|
+| Extraction, daily review/meditate, dedup, cleanup, retention | Auto (scheduled) | Authority scope, dedupe, caps, git-reversible, audit logs |
+| Self-improvement proposals: memory / skill / root | Auto-apply (`route.py auto-apply`) | Leaf-writer guards, forbidden targets, per-run cap, never overwrite an existing different memory file, audit log |
+| Skill curator archive | Auto-apply (weekly digest) | Move to `skills/.archive/`, never delete; managed/pinned/cron-referenced excluded |
+| Self-improvement proposals: structural / cron / hook | Owner approval (`route.py approve`) | Code and runtime surfaces; structural is implemented as a reviewed code change |
+| Ruminate bootstrap, pre-filled-memory migrator | Manual command, approval table / dry-run first | One-shot seeding from owner history; invoked explicitly |
+| Install / uninstall / embedding migration purge | Explicit command; `--dry-run` available | Destructive or system-level; purge is opt-in only |
+
+| Flag | Default | Effect |
+|---|---|---|
+| `DINOMEM_AUTO_APPLY` | `1` | `0` makes self-improvement and curator proposals proposal-only |
+| `DINOMEM_AUTO_APPLY_MAX` | `5` | Max proposals auto-applied per run |
 
 ---
 

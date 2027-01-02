@@ -16,3 +16,6 @@
 - Schedules live on the workspace host (crontab/systemd), never on
   ephemeral harness timers. Bulk extraction/review/cleanup stays on the
   workspace host. This adapter never writes MEMORY.md.
+- Autonomy: routine memory ops auto-apply by default
+  (`DINOMEM_AUTO_APPLY=1`); approval only for structural/cron/hook changes,
+  irreversible deletion of user-authored content, sending, or spending.

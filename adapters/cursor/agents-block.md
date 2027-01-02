@@ -22,3 +22,6 @@ alwaysApply: true
   ephemeral harness timers. Bulk extraction/review/cleanup stays on the
   workspace host. This adapter never writes MEMORY.md.
 - Rules apply to Cursor Agent chat, not Tab completion or inline edit. This adapter does not write `.cursorrules`.
+- Autonomy: routine memory ops auto-apply by default
+  (`DINOMEM_AUTO_APPLY=1`); approval only for structural/cron/hook changes,
+  irreversible deletion of user-authored content, sending, or spending.

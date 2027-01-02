@@ -17,3 +17,6 @@
   ephemeral harness timers. Bulk extraction/review/cleanup stays on the
   workspace host. This adapter never writes MEMORY.md.
 - Claude Code auto-memory (`MEMORY.md` under its project memory dir) is Claude's curated layer — this adapter never writes it; dinomem pins/notes live in the workspace.
+- Autonomy: routine memory ops auto-apply by default
+  (`DINOMEM_AUTO_APPLY=1`); approval only for structural/cron/hook changes,
+  irreversible deletion of user-authored content, sending, or spending.
