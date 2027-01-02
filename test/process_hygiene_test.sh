@@ -117,5 +117,12 @@ echo "17 * * * * /bin/bash /x/leftover-proc-reaper.sh # dinomem-managed-disabled
 run_installer >/dev/null
 t "disabled tag respected (no new line)" '[ "$(wc -l < "$FAKE_CRON")" = 1 ] && ! grep -qF "# dinomem-managed:process-hygiene" "$FAKE_CRON"'
 
+for a in claude-code codex cursor generic hermes muse openai-agents-sdk; do
+  t "adapter $a ships process-hygiene skill" '[ -f "$R/adapters/'"$a"'/skills/process-hygiene/SKILL.md" ]'
+done
+t "shared adapter skill list includes process-hygiene" 'grep -q "SKILL_NAMES=.*process-hygiene" "$R/adapters/_shared/lib.sh"'
+t "muse adapter skill list includes process-hygiene" 'grep -q "SKILL_NAMES=.*process-hygiene" "$R/adapters/muse/install.sh"'
+t "generic adapter skill list includes process-hygiene" 'grep -q "SKILL_NAMES=.*process-hygiene" "$R/adapters/generic/install.sh"'
+
 echo "passed=$pass failed=$failn"
 [ "$failn" -eq 0 ]

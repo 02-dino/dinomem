@@ -77,7 +77,7 @@ CONFIG_DIR="$SKILLS_DIR/$REPO-generic"
 CONFIG="$CONFIG_DIR/config.json"
 BEGIN="<!-- BEGIN $REPO-generic-adapter -->"
 END="<!-- END $REPO-generic-adapter -->"
-SKILL_NAMES="memory-pinning dinomem-memory ruminate-bootstrap"
+SKILL_NAMES="memory-pinning dinomem-memory ruminate-bootstrap process-hygiene"
 
 echo "$REPO generic adapter v$VERSION (any shell-capable harness)"
 echo "  mode:         $MODE"
@@ -112,6 +112,11 @@ REPO="$REPO" VERSION="$VERSION" MODE="$MODE" WS_TARGET="$WS_TARGET" \
 TARGET="$TARGET" SKILLS_DIR="$SKILLS_DIR" INSTR="$INSTR" MEMORY_SHA="$MEMORY_SHA" \
 python3 - "$CONFIG" <<'PY'
 import json, os, sys
+_prev = {}
+try:
+    _prev = json.load(open(sys.argv[1]))
+except Exception:
+    pass
 cfg = {
     "repo": os.environ["REPO"],
     "version": os.environ["VERSION"],
@@ -122,6 +127,7 @@ cfg = {
     "skills_dir": os.environ["SKILLS_DIR"],
     "instructions": os.environ["INSTR"],
     "memory_md_sha256_at_install": os.environ["MEMORY_SHA"] or None,
+    "auto_apply": _prev.get("auto_apply", True),
 }
 with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=2); f.write("\n")

@@ -162,6 +162,11 @@ dinomem_adapter_install() {
   TARGET="$TARGET" SKILLS_DIR="$SKILLS_DIR" INSTR="$INSTR" MEMORY_SHA="$MEMORY_SHA" \
   HARNESS_ID="$HARNESS_ID" python3 - "$CONFIG" <<'PY'
 import json, os, shutil, sys, time
+_prev = {}
+try:
+    _prev = json.load(open(sys.argv[1]))
+except Exception:
+    pass
 cfg = {
     "repo": os.environ["REPO"],
     "version": os.environ["VERSION"],
@@ -172,6 +177,7 @@ cfg = {
     "skills_dir": os.environ["SKILLS_DIR"],
     "instructions": os.environ["INSTR"],
     "memory_md_sha256_at_install": os.environ["MEMORY_SHA"] or None,
+    "auto_apply": _prev.get("auto_apply", True),
 }
 text = json.dumps(cfg, indent=2) + "\n"
 path = sys.argv[1]

@@ -13,7 +13,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 SKILLS_DEST="$MUSE_HOME/workspace/custom-skills"
-for s in memory-pinning dinomem-memory ruminate-bootstrap "$REPO-muse"; do
+for s in memory-pinning dinomem-memory ruminate-bootstrap process-hygiene "$REPO-muse"; do
   echo "remove $SKILLS_DEST/$s"
   [ "$DRY_RUN" = 1 ] || rm -rf "$SKILLS_DEST/$s"
 done

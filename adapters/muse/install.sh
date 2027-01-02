@@ -56,7 +56,7 @@ CONFIG="$CONFIG_DIR/config.json"
 AGENTS="$MUSE_HOME/AGENTS.md"
 BEGIN="<!-- BEGIN $REPO-muse-adapter -->"
 END="<!-- END $REPO-muse-adapter -->"
-SKILL_NAMES="memory-pinning dinomem-memory ruminate-bootstrap"
+SKILL_NAMES="memory-pinning dinomem-memory ruminate-bootstrap process-hygiene"
 
 echo "$REPO Muse adapter v$VERSION"
 echo "  mode:      $MODE"
@@ -89,6 +89,11 @@ fi
 REPO="$REPO" VERSION="$VERSION" MODE="$MODE" TARGET="$TARGET" MEMORY_SHA="$MEMORY_SHA" \
 python3 - "$CONFIG" <<'PY'
 import json, os, sys
+_prev = {}
+try:
+    _prev = json.load(open(sys.argv[1]))
+except Exception:
+    pass
 cfg = {
     "repo": os.environ["REPO"],
     "version": os.environ["VERSION"],
@@ -96,6 +101,7 @@ cfg = {
     "mode": os.environ["MODE"],
     "workspace": os.environ["TARGET"],
     "memory_md_sha256_at_install": os.environ["MEMORY_SHA"] or None,
+    "auto_apply": _prev.get("auto_apply", True),
 }
 with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=2); f.write("\n")
