@@ -57,6 +57,16 @@
 #                     worker. Workers with a LIVING parent are never touched,
 #                     so it cannot truncate a live reply.
 #                     See features/worker-leak-guard/README.md.
+#   --no-process-hygiene
+#                     Skip the leftover-process reaper (default: ON, dry-run).
+#                     When on, an hourly cron reports processes an agent
+#                     started via exec and forgot (dev servers, http.server,
+#                     headless browsers, tunnels) that escaped their gateway
+#                     unit. The installed cron only LOGS (WOULD-KILL /
+#                     REPORT-ONLY); killing requires explicitly re-running
+#                     features/process-hygiene/install.sh --kill after log
+#                     review. Unknown processes are never killed.
+#                     See features/process-hygiene/README.md.
 #   --no-rea          Skip the REA reverse-engineering capability (default: ON).
 #                     When on, fetches 02-dino/rea-installer and runs it with
 #                     --harness openclaw: installs the REA CLI + Ghidra and
@@ -172,6 +182,7 @@ DO_GREP_GUARD=1     # default-ON (ANNOUNCED at install): PATH-ahead shim blockin
 DO_WORKER_GUARD=1   # default-ON: 5-min cron trimming ORPHANED openclaw-infer workers (ppid=1 only). Opt out with --no-worker-guard. See features/worker-leak-guard
 DO_REA=1            # default-ON (NETWORK): REA reverse-engineering capability via 02-dino/rea-installer --harness openclaw. Opt out with --no-rea. See features/rea
 DO_CONFIG_GUARD=1   # default-ON: systemd watchdog reverting SYNTAX-broken openclaw.json (schema errors only WARN-logged). Opt out with --no-config-guard. See features/config-guard
+DO_PROCESS_HYGIENE=1 # default-ON (DRY-RUN cron): hourly report of agent leftover processes escaped from their gateway unit; killing is opt-in via features/process-hygiene/install.sh --kill. Opt out with --no-process-hygiene. See features/process-hygiene
 FORCE=0
 DRY_RUN=0
 # ── Topology-aware auto-restart (owner-requested UX) ─────────────────────────
@@ -227,6 +238,7 @@ while [ $# -gt 0 ]; do
     --no-worker-guard) DO_WORKER_GUARD=0; shift ;;
     --no-rea)          DO_REA=0; shift ;;
     --no-config-guard) DO_CONFIG_GUARD=0; shift ;;
+    --no-process-hygiene) DO_PROCESS_HYGIENE=0; shift ;;
     --restart)         AUTO_RESTART=always; shift ;;
     --no-restart)      AUTO_RESTART=never; shift ;;
     --health-cron)     DO_HEALTH_CRON=1; shift ;;
@@ -3726,6 +3738,35 @@ else
   skip "config-guard (disabled via --no-config-guard)"
 fi
 
+# ── 5g) process-hygiene (default-ON dry-run; --no-process-hygiene to skip) ──
+# Hourly report of processes an agent started via exec and forgot (dev
+# servers, http.server, headless browsers, tunnels). Backgrounded exec
+# processes reparent to the user systemd and stay in the gateway cgroup, so
+# worker-leak-guard's ppid=1 test cannot see them; the reaper's escaped test
+# is cgroup + not-a-descendant-of-MainPID. Default-ON is safe because the
+# installed cron is DRY-RUN: it only logs WOULD-KILL / REPORT-ONLY lines.
+# Killing requires the operator to re-run the feature installer with --kill
+# after reviewing that log; unknown processes are report-only in every mode.
+if [ "$DO_PROCESS_HYGIENE" = 1 ]; then
+  hr "process-hygiene (leftover-process reaper, dry-run)"
+  PH_INSTALLER="$SKILL_DIR/features/process-hygiene/install.sh"
+  if [ ! -f "$PH_INSTALLER" ]; then
+    warn "features/process-hygiene/install.sh not found — skipping"
+  elif [ "$DRY_RUN" = 1 ]; then
+    plan "run process-hygiene installer (hourly dry-run cron, leftovers older than 120m)"
+  else
+    PH_ARGS=()
+    [ "$FORCE" = 1 ] && PH_ARGS+=(--force)
+    if bash "$PH_INSTALLER" "${PH_ARGS[@]}"; then
+      ok "process-hygiene installed (dry-run report only; enable killing with: bash features/process-hygiene/install.sh --kill)"
+    else
+      warn "process-hygiene installer returned non-zero — dinomem install continues"
+    fi
+  fi
+else
+  skip "process-hygiene (disabled via --no-process-hygiene)"
+fi
+
 # ── 6) Wire AGENTS.md ──────────────────────────────────────────────
 hr "AGENTS.md"
 AGENTS="$WS/AGENTS.md"
@@ -3769,6 +3810,7 @@ DINOMEM_BODY=$(cat <<'DINOMEM_AGENTS_BODY'
     history_recall: anything about the PAST of a file/feature/memory/config (old or deleted version, when X was added/changed/removed, when text appeared, what changed since D, since when broken, what a pin said before, "did I really do X on D") → `python3 procedures/git_history.py stores|find|log|show|diff|since|grep` (snapshot store .dinomem-snap.git FIRST, then repo .git, then workspace_backup.py); NEVER conclude "no history / no auto-commit" from the main repo's git log. Putting a file BACK = backup_restore
     safe_file_ops: BEFORE any file edit, large write (>~6KB), or multi-step exec → read skill "safe-file-ops" (read-first/exact-oldText/verify-after, atomic-batch rollback trap, incremental large-write, exec single-command discipline). Pre-edit hygiene half; edit_verify_loop below is the post-edit syntax-gate half.
     edit_verify_loop: AFTER editing any CODE file (py/sh/js/ts/json or a shebang script) → read skill "edit-verify-loop" (run scripts/verify.sh on it, loop edit→verify→fix IN THE SAME TURN; never end a turn on an unverified code edit waiting for a cron or the user to catch the break).
+    process_hygiene: before backgrounding a long-lived process (dev server/browser/tunnel), when a port is unexpectedly in use, or when reviewing leftover-process logs → read skill "process-hygiene" (own what you start, verify cleanup; the host reaper is dry-run by default and --kill needs explicit owner approval).
     openclaw_config_edit: BEFORE any openclaw.json / gateway-config change (tools, plugins, agent fields, channels, nonOwner allowlists) OR before restarting more than one gateway after an extension/engine change → read skill "openclaw-config-edit" (validate schema before restart; canary one service before the fleet; config patch/set, never a raw edit). Applies to THIS session too, not only subagents — subagent_build_discipline covers delegated work only.
 
   durability_tripwire:

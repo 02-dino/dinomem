@@ -12,7 +12,7 @@ capability matrix, evidence labels, and core/adapter contract are in
 
 Every adapter except the OpenClaw core installer operates an **existing**
 workspace. It installs wrapper skills (`memory-pinning`, `dinomem-memory`,
-`ruminate-bootstrap`),
+`ruminate-bootstrap`, `process-hygiene`),
 a `dinomem-<harness>/config.json` in the skills dir, a `schedules.md`
 host-side jobs doc, and a marker-bounded block in the harness's instruction
 file. It does not install Docker/TEI, patch harness config, create crons,
